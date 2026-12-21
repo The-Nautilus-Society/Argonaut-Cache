@@ -1,0 +1,117 @@
+name: Validate cache contribution
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish after maintainer review of this exact PR head (default validates only)
+        required: false
+        default: false
+        type: boolean
+      pull_request:
+        description: Contribution PR number
+        required: true
+        type: string
+      commit:
+        description: Exact PR head SHA to validate
+        required: true
+        type: string
+      site:
+        description: One existing site key
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.repository == 'The-Nautilus-Society/Argonaut-Cache' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      plan: ${{ steps.review.outputs.plan }}
+    steps:
+      - name: Check out the trusted validator and published baseline
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Fetch the candidate as data only
+        env:
+          PR: ${{ inputs.pull_request }}
+          EXPECTED: ${{ inputs.commit }}
+          READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[1-9][0-9]{0,9}$ && "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
+          AUTH=$(printf 'x-access-token:%s' "$READ_TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          git -c "http.extraheader=AUTHORIZATION: basic $AUTH" fetch --no-tags --depth=1 origin "refs/pull/$PR/head"
+          [[ "$(git rev-parse FETCH_HEAD)" == "$EXPECTED" ]]
+      - name: Install 7-Zip from the Ubuntu package repository
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends 7zip
+      - name: Check the validator against synthetic 7z packs
+        run: |
+          python3 -m unittest discover -s scripts
+          python3 -m unittest discover -s tools
+      - name: Verify 7-Zip compatibility with a pinned, existing V2 seed shard
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from scripts.validate_contribution import parse_archive, sha
+          expected = "5d756e07bd90e42e12926ef63e1d7f91dd457863ee7a8ff9cb6aeb892042f836"
+          seed = Path(f"booru-cache/v2-rule34xyz-{expected}.7z").read_bytes()
+          assert sha(seed) == expected
+          ids, content, tags = parse_archive("rule34xyz", seed, strict=True)
+          assert len(ids) == 3 and tags == 0
+          assert content == "e83444a88b7f65f89a67c49283d6879b912de32c1e6f776caf0e7a8e17d7e1a3"
+          PY
+      - name: Verify one-site proposal against exact published post IDs
+        id: review
+        env:
+          SITE: ${{ inputs.site }}
+        run: |
+          set -euo pipefail
+          python3 scripts/validate_contribution.py "$(git rev-parse HEAD)" "$(git rev-parse FETCH_HEAD)" "$SITE" --action-output
+
+  publish:
+    if: inputs.publish && github.repository == 'The-Nautilus-Society/Argonaut-Cache' && github.ref == 'refs/heads/main'
+    needs: validate
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the same trusted base
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Re-fetch reviewed data and prepare one append-only publication commit
+        env:
+          PR: ${{ inputs.pull_request }}
+          APPROVED_HEAD: ${{ inputs.commit }}
+          VALIDATED_PLAN: ${{ needs.validate.outputs.plan }}
+          FETCH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[1-9][0-9]{0,9}$ && "$APPROVED_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          AUTH=$(printf 'x-access-token:%s' "$FETCH_TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          git -c "http.extraheader=AUTHORIZATION: basic $AUTH" fetch --no-tags --depth=1 origin "refs/pull/$PR/head"
+          unset FETCH_TOKEN AUTH
+          python3 scripts/publish_contribution.py
+      - name: Publish only if the validated base is still the tip
+        env:
+          WRITE_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          AUTH=$(printf 'x-access-token:%s' "$WRITE_TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          remote=$(git -c "http.extraheader=AUTHORIZATION: basic $AUTH" ls-remote origin refs/heads/main | cut -f1)
+          [[ "$remote" == "$(git rev-parse HEAD^)" ]]
+          # Normal fast-forward push. A concurrent update fails safely.
+          git -c "http.extraheader=AUTHORIZATION: basic $AUTH" push origin HEAD:refs/heads/main
