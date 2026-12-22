@@ -5,9 +5,10 @@ import subprocess
 import tempfile
 import json
 import unittest
+from unittest.mock import patch
 
 from publish_contribution import candidate_manifest
-from validate_contribution import ENTRIES, FORMAT, HEADER, entries, sha, verify
+from validate_contribution import ENTRIES, FORMAT, HEADER, entries, parse_archive, sha, verify
 
 
 def make_7z(members):
@@ -94,6 +95,26 @@ class Contribution(unittest.TestCase):
         ]:
             with self.subTest(conditions=conditions), self.assertRaisesRegex(ValueError, message):
                 self.evaluate([[1, 2, 3]], **conditions)
+
+    def test_only_the_pinned_published_tbib_posts_member_can_exceed_standard_cap(self):
+        _, data = shard(1, site="tbib")
+        digest = sha(data)
+        with patch.dict(ENTRIES, {b"posts.tsv": len(HEADER)}), \
+                patch("validate_contribution.LEGACY_TBIB_SHA", digest):
+            with self.assertRaisesRegex(ValueError, "expanded member exceeds limit"):
+                parse_archive("tbib", data, strict=True, published_sha=digest)
+            with self.assertRaisesRegex(ValueError, "expanded member exceeds limit"):
+                parse_archive("tbib", data, strict=False)
+            with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+                parse_archive("tbib", data + b"!", strict=False, published_sha=digest)
+            ids, _, _ = parse_archive("tbib", data, strict=False, published_sha=digest)
+            self.assertEqual(ids, {b"1"})
+            with patch("validate_contribution.LEGACY_TBIB_POSTS_SIZE", len(HEADER)), \
+                    self.assertRaisesRegex(ValueError, "expanded member exceeds limit"):
+                parse_archive("tbib", data, strict=False, published_sha=digest)
+            with patch.dict(ENTRIES, {b"tags.txt": 1}), \
+                    self.assertRaisesRegex(ValueError, "expanded member exceeds limit"):
+                parse_archive("tbib", data, strict=False, published_sha=digest)
 
     def test_reject_nonmember_without_writing(self):
         with self.assertRaisesRegex(ValueError, "unexpected"):

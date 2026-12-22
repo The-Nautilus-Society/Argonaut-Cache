@@ -112,7 +112,9 @@ def recount(base, raw, scratch, read=read_blob):
                 data = read(base, "booru-cache/" + row["file"], MAX_FILE)
                 require(len(data) == row["bytes"] and sha(data) == row["sha256"],
                         "published archive does not match manifest")
-                ids, digest, _ = parse_archive(site, data, strict=False, on_md5=hashes.record)
+                ids, digest, _ = parse_archive(
+                    site, data, strict=False, on_md5=hashes.record, published_sha=row["sha256"],
+                )
                 require(len(ids) == row["posts"] and (not row.get("content") or row["content"] == digest),
                         "published archive post count or content digest mismatch")
                 require(seen.isdisjoint(ids), "duplicate post ID across published shards")

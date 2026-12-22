@@ -24,6 +24,12 @@ MAX_FILE = 48_000_000
 MAX_ROWS = 6_000_000
 MAX_FILES = 120
 
+# One immutable TBIB shard from the legacy published snapshot has an expanded
+# posts.tsv just over the current 128 MiB cap. Pin its exact SHA and member
+# size; newly proposed bytes and all other members retain their original caps.
+LEGACY_TBIB_SHA = "41e14a5c92f8b14c63f704fcbfb6e67fc2eede5d81b99e857cfc29a2a9f8ab4e"
+LEGACY_TBIB_POSTS_SIZE = 139_776_720
+
 
 def require(condition, message):
     if not condition:
@@ -70,7 +76,7 @@ def limited_7zip(command, limit):
         return output.read(limit + 1)
 
 
-def entries(data):
+def entries(data, *, posts_limit=None):
     """Read flat members from verified 7z bytes; never extract paths to disk."""
     binary = shutil.which("7zz") or shutil.which("7z")
     require(binary, "7-Zip is required (7zz or 7z)")
@@ -95,7 +101,8 @@ def entries(data):
                     and (not mode or mode.startswith(b"-")) and b"D" not in fields.get(b"Attributes", b"")[:1]
                     and UNSIGNED.fullmatch(raw_size), "unexpected, duplicate, linked, or encrypted 7z member")
             size = int(raw_size)
-            require(size <= ENTRIES[name], "expanded member exceeds limit")
+            limit = posts_limit if name == b"posts.tsv" and posts_limit is not None else ENTRIES[name]
+            require(size <= limit, "expanded member exceeds limit")
             sizes[name] = size
         require(set(sizes) == set(ENTRIES), "archive must have exactly three V2 members")
         out = {}
@@ -126,9 +133,13 @@ def public_pattern(value):
             "URL pattern must have a public hostname")
 
 
-def parse_archive(site, data, strict, *, on_md5=None):
+def parse_archive(site, data, strict, *, on_md5=None, published_sha=None):
     """Parse one shard; optionally collect decoded MD5 bytes or None for each valid row."""
-    pack = entries(data)
+    if not strict and site == "tbib" and published_sha == LEGACY_TBIB_SHA:
+        require(sha(data) == published_sha, "legacy published archive checksum mismatch")
+        pack = entries(data, posts_limit=LEGACY_TBIB_POSTS_SIZE)
+    else:
+        pack = entries(data)
     meta = json_object(pack[b"pack.json"])
     require((meta.get("format"), meta.get("version"), meta.get("booru")) == (FORMAT, 2, site),
             "archive format/version/site mismatch")
@@ -224,8 +235,10 @@ def verify(base, head, site, read=read_blob):
         payload = read(base, "booru-cache/" + name, MAX_FILE)
         require(sha(payload) == info["sha256"] == archive_name(site, name)
                 and len(payload) == info["bytes"], "published archive does not match manifest")
-        ids, content, tags = parse_archive(site, payload, strict=False,
-                                           on_md5=None if name in drops else collect_md5)
+        ids, content, tags = parse_archive(
+            site, payload, strict=False, on_md5=None if name in drops else collect_md5,
+            published_sha=info["sha256"],
+        )
         if name not in drops:
             site_tags += tags
         require(len(ids) == info["posts"] and (not info.get("content") or info["content"] == content),
