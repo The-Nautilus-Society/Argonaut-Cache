@@ -1,0 +1,98 @@
+name: Recount published cache hashes
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish exact counts to the manifest (unchecked scans only)
+        type: boolean
+        default: false
+        required: false
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  recount:
+    if: github.repository == 'The-Nautilus-Society/Argonaut-Cache' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      plan: ${{ steps.scan.outputs.plan }}
+    steps:
+      - name: Check out trusted code and the pinned published manifest
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            /scripts/
+            /booru-cache/manifest-v2.json
+          sparse-checkout-cone-mode: false
+      - name: Skip scheduled recount if exact counts are already present
+        id: preflight
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then args+=(--when-missing); fi
+          python3 scripts/recount_cache_hashes.py preflight "$GITHUB_SHA" "${args[@]}"
+      - name: Install 7-Zip and run synthetic checks
+        if: steps.preflight.outputs.needed == 'true'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends 7zip
+          python3 -m unittest discover -s scripts
+      - name: Recount only archives referenced by the pinned manifest
+        if: steps.preflight.outputs.needed == 'true'
+        id: scan
+        run: python3 scripts/recount_cache_hashes.py scan "$GITHUB_SHA"
+
+  publish:
+    if: >-
+      needs.recount.outputs.plan != '' &&
+      github.repository == 'The-Nautilus-Society/Argonaut-Cache' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || inputs.publish)
+    needs: recount
+    concurrency:
+      group: cache-feed-publisher
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the same trusted code and manifest
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            /scripts/
+            /booru-cache/manifest-v2.json
+          sparse-checkout-cone-mode: false
+      - name: Publish just the verified hash counts
+        env:
+          RECOUNT_PLAN: ${{ needs.recount.outputs.plan }}
+          WRITE_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/recount_cache_hashes.py stage "$GITHUB_SHA"
+          manifest=booru-cache/manifest-v2.json
+          git add -- "$manifest"
+          if git diff --cached --quiet; then
+            echo 'Published counts already match.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          [[ "$(git diff --cached --name-only)" == "$manifest" ]]
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'Recount published Booru cache hash statistics (#3)'
+          auth=$(printf 'x-access-token:%s' "$WRITE_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          remote=$(git -c "http.extraheader=AUTHORIZATION: basic $auth" ls-remote origin refs/heads/main | cut -f1)
+          [[ "$remote" == "$GITHUB_SHA" && "$(git rev-parse HEAD^)" == "$GITHUB_SHA" ]]
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/main
+          echo 'Published verified per-site and globally deduplicated hash counts without archive changes.' >> "$GITHUB_STEP_SUMMARY"
