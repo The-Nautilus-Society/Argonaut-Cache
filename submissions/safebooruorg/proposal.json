@@ -1,0 +1,31 @@
+{
+  "baseManifestSha256": "3da43a891a7d53f61ab8d6c1c5516fe2c443bdd1bb9c4b690a852dc8debb2cb3",
+  "baseSiteSha256": "448193b35c838baf8fe50e3adbee7d04fea5294c5902b8e2a5c1de05f482b448",
+  "site": "safebooruorg",
+  "replace": [
+    "v2-safebooruorg-0d28933a683ace88183e67dcb828286a89c61cc2d5060ecd1882a9aaab64e750.7z",
+    "v2-safebooruorg-10fcb2d0d5267b181b82785e93ab5e5f520e6b72323854817c983eb3b2c27007.7z",
+    "v2-safebooruorg-1af6a61024dc956a2ec174e500c6b192c41045718398ddc0d9b7b39d5d699c94.7z",
+    "v2-safebooruorg-4d90da75f0cdb40f27852f88abcbed0d7a7a8f6f9ef645fbaca7c3d90a414829.7z",
+    "v2-safebooruorg-577b3ecc1bed0821a9ea283041aaab0434eec9fb5655d1325f7f77b7b29fbd08.7z",
+    "v2-safebooruorg-7068e91506040dfd755a130870996ce634bd04293dd5c999049c7d721cc01b85.7z",
+    "v2-safebooruorg-75c08dfd4f6ad1bda76575848406ea43875eddf0f82e2bd3e823e75778da193a.7z",
+    "v2-safebooruorg-8cad4c89b9280d2abd08f2a98737ad76d8cd147a73a315950ceff725f0111c44.7z",
+    "v2-safebooruorg-c9b1065dd6e19c904066548cf6f6bbcd61265dd9d5869e9257fb93714f5376ee.7z",
+    "v2-safebooruorg-cb4e02377186b948fa3e3eb321b5f2473e75ed1fb6548f25f1c7600baa0bfd32.7z",
+    "v2-safebooruorg-ea6b88864d2c13c65c36637a35d36a0ac76a1cd4012d5685060dab762e760009.7z"
+  ],
+  "archives": [
+    "v2-safebooruorg-0e5d623919747504ffcef7a7a953847cd1e88c4d559b6a8aca8a78470fbf4a2e.7z",
+    "v2-safebooruorg-117ee95ccbbb76d2479ba59a07ea62c03f6dcfacdc2acfe7327958b6dd53ddce.7z",
+    "v2-safebooruorg-27e95b70f9d4793ad3c994336af3d70d305a5a83e90fc6f8f2f53b22fc2fa437.7z",
+    "v2-safebooruorg-3f4846c7d904fa26fbd4056d35d1a2eeca34548eaad063e87857d2d3642a33d0.7z",
+    "v2-safebooruorg-45efd46c1af9092925bd8b9eb382ccf231a033bcbf05e6b4c0587308dd7e00c9.7z",
+    "v2-safebooruorg-64728bb0051df6db26a7326eefd715bc52eba85e4002634dd0ddac491fd47130.7z",
+    "v2-safebooruorg-80ceee2d6a535885288dba21e42e16e508750c3a4e94d23117b0162621a71660.7z",
+    "v2-safebooruorg-d7fecd23eb9f05e754fb974f05549eb396b77cfe71b604d869a42f40ed9a6157.7z",
+    "v2-safebooruorg-ddd63f19d6b0e7928ba20aab54fe3fc6aab0a1a1534d3192bb6deb6d0cb29bc6.7z",
+    "v2-safebooruorg-f020ee161675cc1f5d59a6a37a7b8f55a3ec6c476eeab250f2c924ab8ed1d20e.7z",
+    "v2-safebooruorg-fb203abc68b4b1c8140268025fc4467788bf3b4a5ff9eb308da85a6a47404115.7z"
+  ]
+}
