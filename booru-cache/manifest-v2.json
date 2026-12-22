@@ -1773,7 +1773,11 @@
           "posts": 271290,
           "content": "44477761370e91bf33cc9bc7c734cce4a35d77d986ed791e250fefd669228abe"
         }
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 11808658,
+        "postsWithoutMd5": 76299
+      }
     },
     {
       "booru": "atfbooru",
@@ -1985,7 +1989,11 @@
           null,
           1797111524
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 1652917,
+        "postsWithoutMd5": 21134
+      }
     },
     {
       "booru": "bleachbooru",
@@ -2176,7 +2184,11 @@
           null,
           1797111601
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 88565,
+        "postsWithoutMd5": 334
+      }
     },
     {
       "booru": "danbooru",
@@ -2614,7 +2626,11 @@
           null,
           1797276701
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 5351056,
+        "postsWithoutMd5": 19692
+      }
     },
     {
       "booru": "e621",
@@ -2884,7 +2900,11 @@
           null,
           1797145605
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 101897,
+        "postsWithoutMd5": 0
+      }
     },
     {
       "booru": "gelbooru",
@@ -3386,7 +3406,11 @@
           null,
           1797145772
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 36356,
+        "postsWithoutMd5": 0
+      }
     },
     {
       "booru": "idolcomplex",
@@ -3445,7 +3469,11 @@
           null,
           1797450158
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 4131,
+        "postsWithoutMd5": 0
+      }
     },
     {
       "booru": "konachan",
@@ -3528,7 +3556,11 @@
           null,
           1797110808
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 401480,
+        "postsWithoutMd5": 1
+      }
     },
     {
       "booru": "paheal",
@@ -3908,7 +3940,11 @@
           null,
           1797145640
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 989255,
+        "postsWithoutMd5": 0
+      }
     },
     {
       "booru": "rule34",
@@ -4570,7 +4606,11 @@
           null,
           1797149811
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 887361,
+        "postsWithoutMd5": 0
+      }
     },
     {
       "booru": "rule34hentai",
@@ -4864,7 +4904,11 @@
           null,
           1797141877
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 9351,
+        "postsWithoutMd5": 0
+      }
     },
     {
       "booru": "rule34us",
@@ -5382,7 +5426,11 @@
           null,
           1797135995
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 615284,
+        "postsWithoutMd5": 0
+      }
     },
     {
       "booru": "rule34xyz",
@@ -5729,7 +5777,11 @@
           null,
           1797274525
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 2009,
+        "postsWithoutMd5": 35133
+      }
     },
     {
       "booru": "safebooruorg",
@@ -6006,7 +6058,11 @@
           null,
           1797111071
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 1304511,
+        "postsWithoutMd5": 0
+      }
     },
     {
       "booru": "sakugabooru",
@@ -6041,7 +6097,11 @@
           null,
           1797125909
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 288112,
+        "postsWithoutMd5": 0
+      }
     },
     {
       "booru": "sankaku",
@@ -6274,7 +6334,11 @@
           null,
           1797149970
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 111115,
+        "postsWithoutMd5": 0
+      }
     },
     {
       "booru": "tbib",
@@ -6943,7 +7007,11 @@
           null,
           1797111981
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 908622,
+        "postsWithoutMd5": 0
+      }
     },
     {
       "booru": "xbooru",
@@ -7232,7 +7300,11 @@
           null,
           1797111420
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 896297,
+        "postsWithoutMd5": 4
+      }
     },
     {
       "booru": "yandere",
@@ -7347,7 +7419,11 @@
           null,
           1797110802
         ]
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 1256878,
+        "postsWithoutMd5": 1
+      }
     }
   ]
 }
