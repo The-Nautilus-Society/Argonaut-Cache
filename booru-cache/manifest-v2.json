@@ -1,13 +1,13 @@
 {
   "format": "stashddl-booru-cache",
   "version": 2,
-  "exported": 1797962671,
+  "exported": 1797967992,
   "packs": [
     {
       "booru": null,
       "label": "Every booru",
-      "posts": 18663288,
-      "tags": 8348597,
+      "posts": 18663293,
+      "tags": 8348598,
       "files": [
         {
           "file": "v2-atfbooru-4ee7bee0c9d62805396fdb2c929f15d5dc4349d8e3428662f5bcb595dcdafb08.7z",
@@ -1753,11 +1753,11 @@
           "content": "48b5fc9c8ca2fcc79047a6627a8a6cb61e6491a31e2d7b0d493785ab264a470d"
         },
         {
-          "file": "v2-xbooru-3d48f988660aa2bd485fdf0115f736da6860797ffb42182a7cf0482f4ec37c01.7z",
-          "bytes": 14292318,
-          "sha256": "3d48f988660aa2bd485fdf0115f736da6860797ffb42182a7cf0482f4ec37c01",
-          "posts": 277306,
-          "content": "7074f08862a95c235c0ddf328080f53756b8d6d10b394d11e100ee070f044b6c"
+          "file": "v2-xbooru-0bab4358635b6ab1367e51adabe8c9917e7e98aacae7a065a588f76fd6d116c5.7z",
+          "bytes": 14292738,
+          "sha256": "0bab4358635b6ab1367e51adabe8c9917e7e98aacae7a065a588f76fd6d116c5",
+          "posts": 277311,
+          "content": "ab6a76f8355e10c453fe6e7c69096f98ea6392f31dcea63f1d81331ae0515916"
         },
         {
           "file": "v2-yandere-4557d3d8cf334b48b6465b008ec25b6837711c512d29cebc595d8421075918da.7z",
@@ -6990,14 +6990,8 @@
     {
       "booru": "xbooru",
       "label": "Xbooru",
-      "posts": 896301,
-      "tags": 337883,
-      "mediaCounts": {
-        "images": 845917,
-        "videos": 16048,
-        "gifs": 34332,
-        "unknown": 4
-      },
+      "posts": 896306,
+      "tags": 337884,
       "files": [
         {
           "file": "v2-xbooru-13d51a9dbe7fc5e4c892de35acbd8c335d3fd6cb0d674c807101c9c8925c9924.7z",
@@ -7014,11 +7008,11 @@
           "content": "48b5fc9c8ca2fcc79047a6627a8a6cb61e6491a31e2d7b0d493785ab264a470d"
         },
         {
-          "file": "v2-xbooru-3d48f988660aa2bd485fdf0115f736da6860797ffb42182a7cf0482f4ec37c01.7z",
-          "bytes": 14292318,
-          "sha256": "3d48f988660aa2bd485fdf0115f736da6860797ffb42182a7cf0482f4ec37c01",
-          "posts": 277306,
-          "content": "7074f08862a95c235c0ddf328080f53756b8d6d10b394d11e100ee070f044b6c"
+          "file": "v2-xbooru-0bab4358635b6ab1367e51adabe8c9917e7e98aacae7a065a588f76fd6d116c5.7z",
+          "bytes": 14292738,
+          "sha256": "0bab4358635b6ab1367e51adabe8c9917e7e98aacae7a065a588f76fd6d116c5",
+          "posts": 277311,
+          "content": "ab6a76f8355e10c453fe6e7c69096f98ea6392f31dcea63f1d81331ae0515916"
         }
       ],
       "fill": [
@@ -7276,7 +7270,7 @@
         ]
       ],
       "hashCounts": {
-        "uniqueFiles": 896297,
+        "uniqueFiles": 896302,
         "postsWithoutMd5": 4
       }
     },
