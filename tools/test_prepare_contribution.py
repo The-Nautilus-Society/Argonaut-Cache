@@ -44,6 +44,7 @@ class PrepareTests(unittest.TestCase):
         proposal = self.stage()
         folder = self.output / "submissions" / "example"
         self.assertEqual(proposal, {"baseManifestSha256": hashlib.sha256(self.base.read_bytes()).hexdigest(),
+            "baseSiteSha256": hashlib.sha256("\n".join(sorted([self.old["file"], self.same["file"]])).encode("ascii")).hexdigest(),
             "site": "example", "archives": [self.new["file"]], "replace": [self.old["file"]]})
         self.assertEqual({p.name for p in folder.iterdir()}, {"proposal.json", self.new["file"]})
         self.assertEqual(json.loads((folder / "proposal.json").read_text()), proposal)

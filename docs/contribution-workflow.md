@@ -2,7 +2,7 @@
 
 Tracked in [Argonaut-Cache #2](../../issues/2) and [Argonaut #197](https://github.com/The-Nautilus-Society/Argonaut/issues/197). The published V2 feed is in the flat `booru-cache/` directory. Existing Stable Argonaut releases still read the original client repository feed; do not remove or rewrite it during cutover.
 
-1. **Sync.** Start with the latest published pack for the site. Import any missing archives before exporting. Keep the base manifest digest with the proposal so a stale contribution cannot overwrite a newer publication.
+1. **Sync.** Start with the latest published pack for the site. Import any missing archives before exporting. Keep the base site-pack digest and the manifest digest with the proposal. An unchanged site pack may be published even if another site changed; a stale same-site contribution must resync.
 2. **Submit one site.** Propose new V2 archives and identify any current files they replace. Don't edit the published manifest. Contributors do not need repository write access.
 3. **Validate without credentials.** Use the trusted validator to read `pack.json` and `posts.tsv` with limits on bytes, entries, rows, and execution time. Check paths, field shape, site, unique post IDs, and checksums. Don't execute archive contents. Reject session URLs and other credentials. Compare exact ID sets across all the affected shards, even if the split changes.
 4. **Review and publish.** Retain every old ID or reject the proposed replacement. A larger total with one missing ID still fails. The trusted publisher rechecks the base, copies verified archives and writes the manifest last. Keep files needed by previous manifests during the compatibility window; retire only verified unreferenced files.
@@ -63,5 +63,4 @@ Keep the SHA-pinned V2 seed shard when retiring older packs, or deliberately
 replace the compatibility fixture.
 
 Missing aggregate media and unique-file stats are intentionally not guessed. Review the metadata before publication: structural checks cannot
-detect arbitrary sensitive text or prove an upload's provenance. If the main
-manifest changes, re-sync, export, stage and validate again before publishing.
+detect arbitrary sensitive text or prove an upload's provenance. If the proposed site pack changes, re-sync, export, stage and validate again. Legacy proposals without a site-pack digest still require the exact original manifest.

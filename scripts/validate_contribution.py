@@ -40,6 +40,11 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def site_digest(names):
+    # Content-addressed filenames commit to the complete immutable site pack.
+    return sha("\n".join(sorted(names)).encode("ascii"))
+
+
 def json_object(data):
     def no_duplicates(pairs):
         out = dict(pairs)
@@ -206,9 +211,18 @@ def verify(base, head, site, read=read_blob):
 
     root = f"submissions/{site}/"
     proposal = json_object(read(head, root + "proposal.json", 128 << 10))
-    require(set(proposal) == {"baseManifestSha256", "site", "replace", "archives"}
-            and proposal["site"] == site and proposal["baseManifestSha256"] == sha(manifest_bytes),
-            "proposal fields invalid or base manifest changed; sync and export again")
+    required = {"baseManifestSha256", "site", "replace", "archives"}
+    require(set(proposal) in (required, required | {"baseSiteSha256"})
+            and proposal["site"] == site
+            and isinstance(proposal["baseManifestSha256"], str)
+            and SHA.fullmatch(proposal["baseManifestSha256"]),
+            "proposal fields invalid")
+    if "baseSiteSha256" in proposal:
+        require(proposal["baseSiteSha256"] == site_digest(old),
+                "published site pack changed; sync and export again")
+    else:
+        require(proposal["baseManifestSha256"] == sha(manifest_bytes),
+                "base manifest changed; sync and export again")
     replace, new = proposal["replace"], proposal["archives"]
     require(isinstance(replace, list) and isinstance(new, list) and 0 < len(new) <= MAX_FILES
             and len(replace) <= len(old), "invalid proposal file count")

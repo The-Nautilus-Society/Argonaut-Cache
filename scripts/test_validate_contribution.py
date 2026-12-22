@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from publish_contribution import candidate_manifest
-from validate_contribution import ENTRIES, FORMAT, HEADER, entries, parse_archive, sha, verify
+from validate_contribution import ENTRIES, FORMAT, HEADER, entries, parse_archive, sha, site_digest, verify
 
 
 def make_7z(members):
@@ -37,18 +37,27 @@ def shard(*posts, site="sample", literal_url=None, md5s=None):
 
 class Contribution(unittest.TestCase):
     def evaluate(self, replacement, *, stale=False, bad_hash=False, wrong_site=False,
-                 literal_url=None, aggregate_bad=False, old_md5s=None, new_md5s=None):
+                 literal_url=None, aggregate_bad=False, old_md5s=None, new_md5s=None, site_base=None, other_changed=False):
         before = [shard(1, 2, md5s=old_md5s), shard(8, 9, md5s=old_md5s)]
         add = [shard(*group, site="other" if wrong_site else "sample", literal_url=literal_url, md5s=new_md5s)
                for group in replacement]
         index = [{"file": name, "sha256": sha(data), "bytes": len(data), "posts": n}
                  for (name, data), n in zip(before, [2, 2])]
-        manifest = json.dumps({"format": FORMAT, "version": 2, "packs": [
-            {"booru": None, "files": [] if aggregate_bad else index},
+        before_manifest = {"format": FORMAT, "version": 2, "packs": [
+            {"booru": None, "files": [] if aggregate_bad else list(index)},
             {"booru": "sample", "posts": 4, "files": index},
-        ]}).encode()
-        proposal = json.dumps({"site": "sample", "baseManifestSha256": "0"*64 if stale else sha(manifest),
-                               "replace": [before[0][0]], "archives": [n for n, _ in add]}).encode()
+        ]}
+        original_sha = sha(json.dumps(before_manifest).encode())
+        if other_changed:
+            another = {"file": "v2-other-" + "a"*64 + ".7z", "posts": 1, "bytes": 1, "sha256": "a"*64}
+            before_manifest["packs"][0]["files"].append(another)
+            before_manifest["packs"].append({"booru": "other", "posts": 1, "files": [another]})
+        manifest = json.dumps(before_manifest).encode()
+        proposal = {"site": "sample", "baseManifestSha256": "0"*64 if stale else original_sha,
+                    "replace": [before[0][0]], "archives": [n for n, _ in add]}
+        if site_base is not None:
+            proposal["baseSiteSha256"] = site_digest(n for n, _ in before) if site_base else "0"*64
+        proposal = json.dumps(proposal).encode()
         files = {("base", "booru-cache/manifest-v2.json"): manifest,
                  ("pr", "submissions/sample/proposal.json"): proposal}
         files.update({("base", "booru-cache/" + name): data for name, data in before})
@@ -63,6 +72,13 @@ class Contribution(unittest.TestCase):
     def test_accept_resharded_superset(self):
         result = self.evaluate([[1], [2, 3, "abc9"]])
         self.assertEqual((result["basePosts"], result["candidatePosts"], result["candidateTags"]), (4, 6, 3))
+
+    def test_other_site_change_accepts_exact_site_pack_but_not_stale_same_site(self):
+        report = self.evaluate([[1, 2, 3]], other_changed=True, site_base=True)
+        self.assertEqual(report["candidatePosts"], 5)
+        self.assertNotEqual(report["baseManifestSha256"], "0"*64)
+        with self.assertRaisesRegex(ValueError, "published site pack changed"):
+            self.evaluate([[1, 2, 3]], stale=True, site_base=False)
 
     def test_hash_counts_across_retained_and_new_shards(self):
         result = self.evaluate(

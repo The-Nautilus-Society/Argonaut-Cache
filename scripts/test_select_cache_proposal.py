@@ -32,8 +32,8 @@ class DispatcherTests(unittest.TestCase):
         self.assertIsNotNone(choose([[self.pr]], [{"workflow_runs": [self.run]}], 42, {17}))
 
     def test_auto_selection_requires_current_writer(self):
-        collaborators = [[{"id": 17, "permissions": {"push": False}},
-                          {"id": 18, "permissions": {"push": True}}]]
+        collaborators = [{"user": {"id": 17}, "permission": "read"},
+                         {"user": {"id": 18}, "permission": "write"}]
         approved = approved_writer_ids(collaborators)
         later = deepcopy(self.pr)
         later["number"], later["user"] = 9, {"id": 18}

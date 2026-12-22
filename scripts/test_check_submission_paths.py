@@ -24,7 +24,7 @@ class CheckSubmissionPathsTests(unittest.TestCase):
         pr = {"number": 9, "state": "open", "draft": True, "base": {"ref": "main"},
               "head": {"ref": "cache-proposal/danbooru/" + "a" * 64,
                        "sha": "b" * 40, "repo": {"id": 42}}, "user": {"id": 17}}
-        writers = [[{"id": 17, "permissions": {"push": True}}]]
+        writers = [{"user": {"id": 17}, "permission": "admin"}]
         authorize_publish(pr, 42, "danbooru", 41898282, writers)
         external = pr | {"head": pr["head"] | {"repo": {"id": 44}}}
         authorize_publish(external, 42, "danbooru", 8496821, [])

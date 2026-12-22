@@ -18,9 +18,12 @@ def automatic_site(pr, repo_id):
     return None
 
 
-def approved_writer_ids(collaborator_pages):
-    return {user["id"] for page in collaborator_pages for user in page
-            if (user.get("permissions") or {}).get("push") is True}
+def approved_writer_ids(permissions):
+    # The repository owner may not be returned by the collaborators list for
+    # an installation token. Use GitHub's effective per-user permission API.
+    return {entry["user"]["id"] for entry in permissions
+            if entry.get("permission") in ("admin", "write")
+            and (entry.get("user") or {}).get("id") is not None}
 
 
 def choose(pull_pages, run_pages, repo_id, approved_ids):

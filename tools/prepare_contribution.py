@@ -97,6 +97,7 @@ def prepare(export_dir, base_manifest, site, output):
         for name in archives:
             copy_verified(export_dir / name, submission / name, *new[name])
         proposal = dict(baseManifestSha256=hashlib.sha256(raw).hexdigest(),
+                        baseSiteSha256=hashlib.sha256("\n".join(sorted(old)).encode("ascii")).hexdigest(),
                         site=site, replace=replace, archives=archives)
         (submission / "proposal.json").write_text(
             json.dumps(proposal, indent=2) + "\n", encoding="utf-8")

@@ -63,7 +63,12 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" > "$RUNNER_TEMP/proposal.json"
           python3 scripts/check_submission_paths.py --head "$EXPECTED" < "$RUNNER_TEMP/proposal.json"
           if [[ "$PUBLISH" == true ]]; then
-            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/collaborators?per_page=100" > "$RUNNER_TEMP/collaborators.json"
+            printf '[]' > "$RUNNER_TEMP/collaborators.json"
+            if [[ "$GITHUB_ACTOR_ID" == 41898282 ]]; then
+              login=$(jq -er '.user.login' "$RUNNER_TEMP/proposal.json")
+              [[ "$login" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,38}$ ]]
+              gh api "repos/$GITHUB_REPOSITORY/collaborators/$login/permission" | jq '[.]' > "$RUNNER_TEMP/collaborators.json"
+            fi
             python3 scripts/check_submission_paths.py --authorize-publish "$SITE" \
               --repo-id "$GITHUB_REPOSITORY_ID" --actor-id "$GITHUB_ACTOR_ID" \
               --collaborators "$RUNNER_TEMP/collaborators.json" < "$RUNNER_TEMP/proposal.json"
@@ -139,7 +144,12 @@ jobs:
           [[ "$PR" =~ ^[1-9][0-9]{0,9}$ && "$APPROVED_HEAD" =~ ^[0-9a-f]{40}$ ]]
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" > "$RUNNER_TEMP/proposal.json"
           python3 scripts/check_submission_paths.py --head "$APPROVED_HEAD" < "$RUNNER_TEMP/proposal.json"
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/collaborators?per_page=100" > "$RUNNER_TEMP/collaborators.json"
+          printf '[]' > "$RUNNER_TEMP/collaborators.json"
+          if [[ "$GITHUB_ACTOR_ID" == 41898282 ]]; then
+            login=$(jq -er '.user.login' "$RUNNER_TEMP/proposal.json")
+            [[ "$login" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,38}$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/collaborators/$login/permission" | jq '[.]' > "$RUNNER_TEMP/collaborators.json"
+          fi
           python3 scripts/check_submission_paths.py --authorize-publish "$SITE" \
             --repo-id "$GITHUB_REPOSITORY_ID" --actor-id "$GITHUB_ACTOR_ID" \
             --collaborators "$RUNNER_TEMP/collaborators.json" < "$RUNNER_TEMP/proposal.json"

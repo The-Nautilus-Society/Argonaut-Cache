@@ -37,7 +37,17 @@ jobs:
           set -euo pipefail
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&sort=created&direction=asc&per_page=100" > "$RUNNER_TEMP/pulls.json"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/workflows/validate-contribution.yml/runs?event=workflow_dispatch&per_page=100" > "$RUNNER_TEMP/runs.json"
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/collaborators?per_page=100" > "$RUNNER_TEMP/collaborators.json"
+          jq -r --argjson repo "$REPO_ID" '.[][] | select(.draft == true and .head.repo.id == $repo) | [.user.login] | @tsv' "$RUNNER_TEMP/pulls.json" | sort -u > "$RUNNER_TEMP/authors"
+          : > "$RUNNER_TEMP/permissions.ndjson"
+          while IFS= read -r login; do
+            [[ "$login" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,38}$ ]] || continue
+            if permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$login/permission"); then
+              jq -c . <<< "$permission" >> "$RUNNER_TEMP/permissions.ndjson"
+            else
+              echo "::warning::Could not verify a proposal author's repository permission; skipping."
+            fi
+          done < "$RUNNER_TEMP/authors"
+          jq -s . "$RUNNER_TEMP/permissions.ndjson" > "$RUNNER_TEMP/collaborators.json"
           proposal=$(python3 scripts/select_cache_proposal.py "$RUNNER_TEMP/pulls.json" "$RUNNER_TEMP/runs.json" "$REPO_ID" "$RUNNER_TEMP/collaborators.json")
           if [[ -z "$proposal" ]]; then
             echo "No unattempted eligible draft, or a validator is already running."
