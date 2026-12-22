@@ -2,10 +2,19 @@ name: Dispatch pending cache contributions
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "2-57/5 * * * *"
   workflow_dispatch:
   repository_dispatch:
     types: [cache-contribution-ready]
+  # The client notification may arrive while a validator is still running.
+  # A finished validator wakes the same trusted dispatcher (even on failure).
+  workflow_run:
+    workflows: [Validate cache contribution]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths: [.github/workflows/dispatch-contributions.yml]
 
 # Run only trusted main code. The client needs no Actions write permission.
 permissions:
@@ -19,7 +28,12 @@ concurrency:
 
 jobs:
   dispatch:
-    if: github.repository == 'The-Nautilus-Society/Argonaut-Cache' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'The-Nautilus-Society/Argonaut-Cache' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.event == 'workflow_dispatch' &&
+         github.event.workflow_run.head_repository.id == github.repository_id))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -32,7 +32,7 @@ and up to 48,000,000 compressed bytes and 500,000 rows per shard.
 ### Automatic contributions
 
 A client draft PR from a branch in this cache repository with the name
-`cache-proposal/SITE_KEY/PROPOSAL_DIGEST` is picked up by **Dispatch pending cache contributions** every five minutes (subject to GitHub scheduling). Newer clients can also notify the dispatcher immediately with the `cache-contribution-ready` repository event. **Validate cache contribution** runs on main.
+`cache-proposal/SITE_KEY/PROPOSAL_DIGEST` notifies **Dispatch pending cache contributions** through the client’s `cache-contribution-ready` repository event. Each completed **Validate cache contribution** run on main wakes the dispatcher again, whether it passed or failed. A five-minute schedule (subject to GitHub delays) and manual dispatch remain as fallbacks.
 No extra permissions are needed for the client token, and the public-repository
 protection against pull-request-target workflows remains enabled. Creating that branch requires push access to the cache
 repository, and the dispatcher and publisher both verify the PR author still has that access. Grant it only to approved contributors. Fork proposals
@@ -51,7 +51,7 @@ archives and a regenerated manifest in one commit. It never merges the raw
 draft or removes old files. It checks the exact PR head and current feed before
 pushing. Publication is serialized; GitHub can replace an older queued job with
 a newer one. A stale or superseded PR must sync and submit again, and a branch
-rule that blocks normal pushes fails without changing the feed. In Actions, look for the run named for the PR number and exact head. The dispatcher skips an already attempted head and waits for active validation to finish. Failed proposals remain open for review; after a verified publication the publisher closes the unchanged draft without merging it.
+rule that blocks normal pushes fails without changing the feed. In Actions, look for the run named for the PR number and exact head. The dispatcher skips an already attempted head and waits for active validation to finish, selecting the next eligible draft when the validator completes. It always reads trusted main code, never the pull request workflow or artifacts. Failed proposals remain open for review; after a verified publication the publisher closes the unchanged draft without merging it.
 
 ### Manual review and publication
 
