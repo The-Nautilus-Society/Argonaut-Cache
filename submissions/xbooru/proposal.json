@@ -1,0 +1,11 @@
+{
+  "baseManifestSha256": "ec1706050abe0a753356f6d8bd4cf83b8b3d44b3e341948a76b867565bb36013",
+  "baseSiteSha256": "6ee6e71687f7fc058b15e7ed66749829df89204a2b2040ba4dc72a826d468113",
+  "site": "xbooru",
+  "replace": [
+    "v2-xbooru-3d48f988660aa2bd485fdf0115f736da6860797ffb42182a7cf0482f4ec37c01.7z"
+  ],
+  "archives": [
+    "v2-xbooru-0bab4358635b6ab1367e51adabe8c9917e7e98aacae7a065a588f76fd6d116c5.7z"
+  ]
+}
