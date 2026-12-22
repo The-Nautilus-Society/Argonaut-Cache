@@ -13,7 +13,7 @@ FORMAT = "stashddl-booru-cache"
 MAX_MANIFEST = 4 * 1024 * 1024
 MAX_SHARD = 48_000_000
 MAX_FILES = 120
-MAX_POSTS = 6_000_000
+MAX_POSTS = MAX_FILES * 500_000
 
 
 def manifest(path):

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Validate a private one-site cache contribution. Never publishes or deletes files."""
 import argparse
+from contextlib import closing
 import hashlib
 import json
 import re
 import resource
 import shutil
+import sqlite3
 import tempfile
 import subprocess
 import sys
@@ -21,8 +23,9 @@ UNSIGNED = re.compile(rb"0|[1-9][0-9]{0,8}", re.ASCII)
 ENTRIES = {b"pack.json": 4 << 20, b"tags.txt": 48 << 20, b"posts.tsv": 128 << 20}
 HEADER = b"# booru\tpost\tmd5\tfile_url\twidth\theight\ttags"
 MAX_FILE = 48_000_000
-MAX_ROWS = 6_000_000
 MAX_FILES = 120
+MAX_SHARD_ROWS = 500_000
+MAX_ROWS = MAX_FILES * MAX_SHARD_ROWS
 
 # One immutable TBIB shard from the legacy published snapshot has an expanded
 # posts.tsv just over the current 128 MiB cap. Pin its exact SHA and member
@@ -187,14 +190,47 @@ def parse_archive(site, data, strict, *, on_md5=None, published_sha=None):
                     for t in tag_ids.split(b",")), "invalid tag reference")
         require(post not in ids, "duplicate post ID in shard")
         ids.add(post)
-        require(len(ids) <= 500_000, "archive has too many rows")
+        require(len(ids) <= MAX_SHARD_ROWS, "archive has too many rows")
         if on_md5 is not None:
             on_md5(bytes.fromhex(md5.decode("ascii")) if HASH.fullmatch(md5) else None)
     require(ids, "empty archive")
     return ids, digest.hexdigest(), count
 
 
+def post_index(conn):
+    # Disposable, file-backed index: at most one shard's IDs live in Python.
+    conn.execute("PRAGMA journal_mode=OFF")
+    conn.execute("PRAGMA synchronous=OFF")
+    conn.execute("PRAGMA cache_size=-131072")
+    conn.execute("CREATE TABLE posts (id BLOB PRIMARY KEY, retained INTEGER NOT NULL) WITHOUT ROWID")
+
+
+def record_published_ids(conn, ids, retained=True):
+    cursor = conn.executemany(
+        "INSERT OR IGNORE INTO posts VALUES (?,?)", ((post, int(retained)) for post in sorted(ids)),
+    )
+    require(cursor.rowcount == len(ids), "duplicate post ID in published shards")
+
+
+def record_proposed_ids(conn, ids):
+    # A replacement may restore an old removed ID once, never duplicate an
+    # ID in a retained shard or a previously proposed shard.
+    cursor = conn.executemany(
+        "INSERT INTO posts VALUES (?,1) ON CONFLICT(id) DO UPDATE SET retained=1 WHERE retained=0",
+        ((post,) for post in sorted(ids)),
+    )
+    require(cursor.rowcount == len(ids), "duplicate post ID across proposed shards")
+
+
 def verify(base, head, site, read=read_blob):
+    with tempfile.TemporaryDirectory(prefix="argonaut-validation-") as scratch:
+        with closing(sqlite3.connect(os.path.join(scratch, "validation.sqlite3"))) as conn:
+            post_index(conn)
+            conn.execute("CREATE TABLE hashes (md5 BLOB PRIMARY KEY) WITHOUT ROWID")
+            return verify_indexed(base, head, site, read, conn)
+
+
+def verify_indexed(base, head, site, read, conn):
     require(SITE.fullmatch(site), "expected a named site; aggregate uploads are not supported")
     manifest_bytes = read(base, "booru-cache/manifest-v2.json", 4 << 20)
     manifest = json_object(manifest_bytes)
@@ -233,8 +269,9 @@ def verify(base, head, site, read=read_blob):
             and drops <= old.keys() and not adds.intersection(old), "duplicate or unknown archive reference")
     require(len(old) - len(drops) + len(adds) <= MAX_FILES, "result exceeds site file count limit")
 
-    removed, proposed = set(), set()
+    before = candidate_posts = 0
     site_tags = 0
+    # MD5 uniqueness is also disk-backed; flush after each bounded shard.
     hashes = set()
     posts_without_md5 = 0
 
@@ -244,6 +281,11 @@ def verify(base, head, site, read=read_blob):
             posts_without_md5 += 1
         else:
             hashes.add(md5)
+
+    def flush_hashes():
+        conn.executemany("INSERT OR IGNORE INTO hashes VALUES (?)", ((md5,) for md5 in sorted(hashes)))
+        hashes.clear()
+        conn.commit()
 
     for name, info in old.items():
         payload = read(base, "booru-cache/" + name, MAX_FILE)
@@ -257,12 +299,13 @@ def verify(base, head, site, read=read_blob):
             site_tags += tags
         require(len(ids) == info["posts"] and (not info.get("content") or info["content"] == content),
                 "published archive post count or content digest mismatch")
-        target = removed if name in drops else proposed
-        require(not target.intersection(ids), "duplicate post ID in published shards")
-        target.update(ids)
-        require(len(removed) + len(proposed) <= MAX_ROWS, "published site exceeds row limit")
-    require(not removed.intersection(proposed), "duplicate post ID in published shards")
-    before = len(removed) + len(proposed)
+        retained = name not in drops
+        record_published_ids(conn, ids, retained)
+        before += len(ids)
+        if retained:
+            candidate_posts += len(ids)
+        flush_hashes()
+        require(before <= MAX_ROWS, "published site exceeds shard limits")
     require(named[0]["posts"] == before, "published site post total mismatch")
     files = []
     for name in sorted(adds):
@@ -271,15 +314,18 @@ def verify(base, head, site, read=read_blob):
         require(digest == archive_name(site, name), "proposal archive digest mismatch")
         ids, content, tags = parse_archive(site, data, strict=True, on_md5=collect_md5)
         site_tags += tags
-        require(not proposed.intersection(ids), "duplicate post ID across proposed shards")
-        proposed.update(ids)
-        require(len(proposed) <= MAX_ROWS, "proposed site exceeds row limit")
+        record_proposed_ids(conn, ids)
+        candidate_posts += len(ids)
+        flush_hashes()
+        require(candidate_posts <= MAX_ROWS, "proposed site exceeds shard limits")
         files.append({"file": name, "bytes": len(data), "sha256": digest,
                       "posts": len(ids), "content": content})
-    require(removed <= proposed, f"proposal loses {len(removed - proposed)} published post IDs")
+    (missing,) = conn.execute("SELECT COUNT(*) FROM posts WHERE retained=0").fetchone()
+    require(missing == 0, f"proposal loses {missing} published post IDs")
+    (unique,) = conn.execute("SELECT COUNT(*) FROM hashes").fetchone()
     return {"site": site, "baseManifestSha256": sha(manifest_bytes),
-            "basePosts": before, "candidatePosts": len(proposed), "candidateTags": site_tags,
-            "candidateHashCounts": {"uniqueFiles": len(hashes), "postsWithoutMd5": posts_without_md5},
+            "basePosts": before, "candidatePosts": candidate_posts, "candidateTags": site_tags,
+            "candidateHashCounts": {"uniqueFiles": unique, "postsWithoutMd5": posts_without_md5},
             "replace": sorted(drops), "archives": files}
 
 
@@ -298,7 +344,7 @@ def main():
         if args.action_output:
             with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
                 output.write("plan=" + json.dumps(report, separators=(",", ":")) + "\n")
-    except (ValueError, TypeError, KeyError, OSError, subprocess.SubprocessError) as exc:
+    except (ValueError, TypeError, KeyError, OSError, sqlite3.Error, subprocess.SubprocessError) as exc:
         # Never print filenames or TSV values controlled by a proposal.
         print(f"Validation failed: {exc}" if type(exc) is ValueError else
               "Validation failed: malformed or unavailable input", file=sys.stderr)

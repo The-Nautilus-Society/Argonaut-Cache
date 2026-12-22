@@ -186,5 +186,20 @@ jobs:
           # The verified publication is durable before attempting bookkeeping.
           # Don't close an updated proposal or fail publication if closure fails.
           if [[ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" == "$APPROVED_HEAD" ]]; then
-            gh pr close "$PR" --repo "$GITHUB_REPOSITORY" --comment "Published verified cache archives in commit $(git rev-parse HEAD). The raw proposal was not merged." || echo "::warning::Published successfully but could not close the draft."
+            if gh pr close "$PR" --repo "$GITHUB_REPOSITORY" --comment "Published verified cache archives in commit $(git rev-parse HEAD). The raw proposal was not merged."; then
+              # Delete only the unchanged, same-repository client proposal ref.
+              # Never delete a fork's branch, a development branch, or newer work.
+              if closed=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR") &&
+                 branch=$(jq -er --arg sha "$APPROVED_HEAD" --argjson repo "$GITHUB_REPOSITORY_ID" '
+                   select(.state == "closed" and .head.sha == $sha and .head.repo.id == $repo)
+                   | .head.ref' <<< "$closed") &&
+                 [[ "$branch" =~ ^cache-proposal/[a-z0-9]{1,32}/[0-9a-f]{64}$ ]]; then
+                ref="refs/heads/$branch"
+                if ! git -c "http.extraheader=AUTHORIZATION: basic $AUTH" push --force-with-lease="$ref:$APPROVED_HEAD" origin ":$ref"; then
+                  echo "::warning::Published successfully; proposal branch was already removed, changed, or could not be deleted."
+                fi
+              fi
+            else
+              echo "::warning::Published successfully but could not close the draft."
+            fi
           fi

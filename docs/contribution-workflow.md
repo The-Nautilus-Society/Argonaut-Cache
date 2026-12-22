@@ -26,8 +26,7 @@ The tool stages only changed archives and a proposal in
 `submissions/SITE_KEY/`. It does not upload anything. Copy that directory as
 data to a separate contribution branch and open a contribution PR. Do not change
 `booru-cache/` or merge the submission branch to publish. The current
-limits are one existing site, up to 120 files and six million IDs per site,
-and up to 48,000,000 compressed bytes and 500,000 rows per shard.
+limits are one existing site and up to 120 shards, each with up to 48,000,000 compressed bytes and 500,000 rows. Validation reads one shard at a time into a disposable disk-backed exact ID/MD5 index. There is no separate six-million-post site cap; the file, row, decompression and execution limits still apply.
 
 ### Automatic contributions
 
@@ -51,7 +50,7 @@ archives and a regenerated manifest in one commit. It never merges the raw
 draft or removes old files. It checks the exact PR head and current feed before
 pushing. Publication is serialized; GitHub can replace an older queued job with
 a newer one. A stale or superseded PR must sync and submit again, and a branch
-rule that blocks normal pushes fails without changing the feed. In Actions, look for the run named for the PR number and exact head. The dispatcher skips an already attempted head and waits for active validation to finish, selecting the next eligible draft when the validator completes. It waits for the dispatched run to appear before attempting another dispatch. It always reads trusted main code, never the pull request workflow or artifacts. Failed proposals remain open for review; after a verified publication the publisher closes the unchanged draft without merging it.
+rule that blocks normal pushes fails without changing the feed. In Actions, look for the run named for the PR number and exact head. The dispatcher skips an already attempted head and waits for active validation to finish, selecting the next eligible draft when the validator completes. It waits for the dispatched run to appear before attempting another dispatch. It always reads trusted main code, never the pull request workflow or artifacts. Failed proposals remain open for review; after a verified publication the publisher closes the unchanged draft without merging it. It deletes only the same-repository client proposal branch at that exact published head; changed branches, forks, failed proposals and development branches are retained.
 
 ### Manual review and publication
 

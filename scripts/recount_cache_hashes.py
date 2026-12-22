@@ -13,7 +13,7 @@ import tempfile
 
 from validate_contribution import (
     FORMAT, MAX_FILE, MAX_FILES, MAX_ROWS, SITE, archive_name, json_object,
-    parse_archive, read_blob, require, sha,
+    parse_archive, post_index, record_published_ids, read_blob, require, sha,
 )
 
 MANIFEST = "booru-cache/manifest-v2.json"
@@ -102,12 +102,15 @@ class HashCounter:
 def recount(base, raw, scratch, read=read_blob):
     aggregate, packs = index(json_object(raw))
     counts = {}
-    with closing(sqlite3.connect(scratch / "hashes.sqlite3")) as conn:
+    with closing(sqlite3.connect(scratch / "hashes.sqlite3")) as conn, \
+            closing(sqlite3.connect(scratch / "posts.sqlite3")) as posts:
         hashes = HashCounter(conn)
+        post_index(posts)
         missing = 0
         for number, (site, pack) in enumerate(packs.items(), 1):
             hashes.start_site(number)
-            seen = set()
+            posts.execute("DELETE FROM posts")
+            seen = 0
             for row in pack["files"]:
                 data = read(base, "booru-cache/" + row["file"], MAX_FILE)
                 require(len(data) == row["bytes"] and sha(data) == row["sha256"],
@@ -117,13 +120,14 @@ def recount(base, raw, scratch, read=read_blob):
                 )
                 require(len(ids) == row["posts"] and (not row.get("content") or row["content"] == digest),
                         "published archive post count or content digest mismatch")
-                require(seen.isdisjoint(ids), "duplicate post ID across published shards")
-                seen.update(ids)
-                require(len(seen) <= MAX_ROWS, "published site exceeds row limit")
-            require(len(seen) == pack["posts"], "published site post total mismatch")
+                record_published_ids(posts, ids)
+                seen += len(ids)
+                require(seen <= MAX_ROWS, "published site exceeds shard limits")
+            posts.commit()
+            require(seen == pack["posts"], "published site post total mismatch")
             counts[site] = hashes.finish_site()
             missing += counts[site]["postsWithoutMd5"]
-            print(f"Counted {site}: {len(seen):,} posts", file=sys.stderr, flush=True)
+            print(f"Counted {site}: {seen:,} posts", file=sys.stderr, flush=True)
         (unique,) = conn.execute("SELECT count(*) FROM hashes").fetchone()
     result = {"base": base, "manifestSha256": sha(raw), "sites": counts,
               "aggregate": {"uniqueFiles": unique, "postsWithoutMd5": missing}}
