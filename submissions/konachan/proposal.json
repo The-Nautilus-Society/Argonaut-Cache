@@ -1,0 +1,11 @@
+{
+  "baseManifestSha256": "24ae994b823abbfa5b2b7ea85509eb872af09580c6b9bf4c2df5965e180c903c",
+  "baseSiteSha256": "55687b82158da39ba5ee33f7b330ba55c13931b4594f8625310a4405c913adc3",
+  "site": "konachan",
+  "replace": [
+    "v2-konachan-1fc2e2336f74d767ab48394647b2524e3ee4449d3e1ad3319a2a68475494fece.7z"
+  ],
+  "archives": [
+    "v2-konachan-f83ce610ec5c72080919c77e2501b281971ce2344e2cf0f8fc4ef55f5c208bb7.7z"
+  ]
+}
