@@ -1,0 +1,43 @@
+name: Dispatch pending cache contributions
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+# Run only trusted main code. The client needs no Actions write permission.
+permissions:
+  contents: read
+  pull-requests: read
+  actions: write
+
+concurrency:
+  group: cache-contribution-dispatcher
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    if: github.repository == 'The-Nautilus-Society/Argonaut-Cache' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: /scripts/select_cache_proposal.py
+          sparse-checkout-cone-mode: false
+      - name: Pick one pending approved-repository draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO_ID: ${{ github.repository_id }}
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&sort=created&direction=asc&per_page=100" > "$RUNNER_TEMP/pulls.json"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/workflows/validate-contribution.yml/runs?event=workflow_dispatch&per_page=100" > "$RUNNER_TEMP/runs.json"
+          proposal=$(python3 scripts/select_cache_proposal.py "$RUNNER_TEMP/pulls.json" "$RUNNER_TEMP/runs.json" "$REPO_ID")
+          if [[ -z "$proposal" ]]; then
+            echo "No unattempted eligible draft, or a validator is already running."
+            exit 0
+          fi
+          printf '%s' "$proposal" | gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/validate-contribution.yml/dispatches" --input -

@@ -8,7 +8,7 @@ Tracked in [Argonaut-Cache #2](../../issues/2) and [Argonaut #197](https://githu
 4. **Review and publish.** Retain every old ID or reject the proposed replacement. A larger total with one missing ID still fails. The trusted publisher rechecks the base, copies verified archives and writes the manifest last. Keep files needed by previous manifests during the compatibility window; retire only verified unreferenced files.
 5. **Keep compatibility.** The new feed is public and can be read anonymously. Keep the old feed available to existing Argonaut clients through the compatibility window. Do not move the immutable published archives into per-site folders; current clients expect safe basenames directly under `booru-cache/`.
 
-V1 of this workflow is one trusted publisher and manual review. No shared upload key, automatic union of competing submissions, history rewrite, or second manifest source.
+This workflow uses one trusted publisher with a manual review path for non-client proposals. No shared upload key, automatic union of competing submissions, history rewrite, or second manifest source.
 
 
 ## Prepare and review a contribution
@@ -32,8 +32,10 @@ and up to 48,000,000 compressed bytes and 500,000 rows per shard.
 ### Automatic contributions
 
 A client draft PR from a branch in this cache repository with the name
-`cache-proposal/SITE_KEY/PROPOSAL_DIGEST` starts **Validate cache contribution**
-automatically. Creating that branch requires push access to the cache
+`cache-proposal/SITE_KEY/PROPOSAL_DIGEST` is picked up by **Dispatch pending cache contributions** every five minutes
+(subject to GitHub scheduling), then **Validate cache contribution** runs on main.
+No extra permissions are needed for the client token, and the public-repository
+protection against pull-request-target workflows remains enabled. Creating that branch requires push access to the cache
 repository; grant that access only to contributors you trust. Fork proposals
 can still be reviewed manually; they never publish automatically.
 
@@ -48,7 +50,7 @@ archives and a regenerated manifest in one commit. It never merges the raw
 draft or removes old files. It checks the exact PR head and current feed before
 pushing. Publication is serialized; GitHub can replace an older queued job with
 a newer one. A stale or superseded PR must sync and submit again, and a branch
-rule that blocks normal pushes fails without changing the feed. In Actions, look for the run named for the PR number. The draft stays open for its submission record.
+rule that blocks normal pushes fails without changing the feed. In Actions, look for the run named for the PR number and exact head. The dispatcher skips an already attempted head and waits for active validation to finish. Failed proposals remain open for review; after a verified publication the publisher closes the unchanged draft without merging it.
 
 ### Manual review and publication
 

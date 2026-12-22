@@ -1,10 +1,7 @@
 name: Validate cache contribution
-run-name: "Cache proposal #${{ inputs.pull_request || github.event.pull_request.number }}"
+run-name: "Cache proposal #${{ inputs.pull_request }} @${{ inputs.commit }} (${{ inputs.publish && 'publish' || 'validate' }})"
 
 on:
-  pull_request_target:
-    branches: [main]
-    types: [opened, reopened, synchronize]
   workflow_dispatch:
     inputs:
       publish:
@@ -31,21 +28,14 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: cache-proposal-${{ inputs.pull_request || github.event.pull_request.number }}
+  group: cache-proposal-${{ inputs.pull_request }}
   cancel-in-progress: false
 
 jobs:
   validate:
-    # A same-repository proposal branch requires push access. Fork proposals
-    # can still use the manual, validation-only path; opening a public PR
-    # cannot allocate an archive-processing runner or publish the feed.
-    if: >-
-      github.repository == 'The-Nautilus-Society/Argonaut-Cache' &&
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
-        (github.event.pull_request.draft &&
-         github.event.pull_request.head.repo.id == github.event.repository.id &&
-         startsWith(github.head_ref, 'cache-proposal/')))
+    # Manual review or the trusted main-branch dispatcher. Never run code
+    # from the proposal branch.
+    if: github.repository == 'The-Nautilus-Society/Argonaut-Cache' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     outputs:
@@ -59,19 +49,14 @@ jobs:
       - name: Fetch the candidate as data only
         id: candidate
         env:
-          PR: ${{ inputs.pull_request || github.event.pull_request.number }}
-          EXPECTED: ${{ inputs.commit || github.event.pull_request.head.sha }}
+          PR: ${{ inputs.pull_request }}
+          EXPECTED: ${{ inputs.commit }}
           SITE: ${{ inputs.site }}
-          AUTO_REF: ${{ github.head_ref }}
           GH_TOKEN: ${{ github.token }}
           READ_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [[ "$PR" =~ ^[1-9][0-9]{0,9}$ && "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
-          if [[ "$GITHUB_EVENT_NAME" == pull_request_target ]]; then
-            [[ "$AUTO_REF" =~ ^cache-proposal/([a-z0-9]{1,32})/[0-9a-f]{64}$ ]]
-            SITE=${BASH_REMATCH[1]}
-          fi
           # Restrict the PR to additions in one site's submission
           # directory before fetching any candidate archive blobs.
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | python3 scripts/check_submission_paths.py --head "$EXPECTED"
@@ -115,17 +100,14 @@ jobs:
       needs.validate.result == 'success' &&
       github.repository == 'The-Nautilus-Society/Argonaut-Cache' &&
       github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'workflow_dispatch' && inputs.publish) ||
-       (github.event_name == 'pull_request_target' &&
-        github.event.pull_request.draft &&
-        github.event.pull_request.head.repo.id == github.event.repository.id &&
-        startsWith(github.head_ref, 'cache-proposal/')))
+      inputs.publish
     needs: validate
     concurrency:
       group: cache-feed-publisher
       cancel-in-progress: false
     permissions:
       contents: write
+      pull-requests: write
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -136,8 +118,8 @@ jobs:
           persist-credentials: false
       - name: Re-fetch reviewed data and prepare one append-only publication commit
         env:
-          PR: ${{ inputs.pull_request || github.event.pull_request.number }}
-          APPROVED_HEAD: ${{ inputs.commit || github.event.pull_request.head.sha }}
+          PR: ${{ inputs.pull_request }}
+          APPROVED_HEAD: ${{ inputs.commit }}
           VALIDATED_PLAN: ${{ needs.validate.outputs.plan }}
           FETCH_TOKEN: ${{ github.token }}
         run: |
@@ -151,8 +133,9 @@ jobs:
       - name: Publish only if the validated base is still the tip
         env:
           WRITE_TOKEN: ${{ github.token }}
-          PR: ${{ inputs.pull_request || github.event.pull_request.number }}
-          APPROVED_HEAD: ${{ inputs.commit || github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pull_request }}
+          APPROVED_HEAD: ${{ inputs.commit }}
         run: |
           set -euo pipefail
           AUTH=$(printf 'x-access-token:%s' "$WRITE_TOKEN" | base64 -w0)
@@ -165,3 +148,9 @@ jobs:
           git -c "http.extraheader=AUTHORIZATION: basic $AUTH" push origin HEAD:refs/heads/main
           printf 'Published the verified cache from PR #%s (%s) in commit %s. The draft was not merged.\n' \
             "$PR" "$APPROVED_HEAD" "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+
+          # The verified publication is durable before attempting bookkeeping.
+          # Don't close an updated proposal or fail publication if closure fails.
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" == "$APPROVED_HEAD" ]]; then
+            gh pr close "$PR" --repo "$GITHUB_REPOSITORY" --comment "Published verified cache archives in commit $(git rev-parse HEAD). The raw proposal was not merged." || echo "::warning::Published successfully but could not close the draft."
+          fi
