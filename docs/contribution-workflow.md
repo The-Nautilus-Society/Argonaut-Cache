@@ -29,20 +29,36 @@ data to a separate contribution branch and open a contribution PR. Do not change
 limits are one existing site, up to 120 files and six million IDs per site,
 and up to 48,000,000 compressed bytes and 500,000 rows per shard.
 
-After this workflow is merged to main, a maintainer can run **Validate cache
-contribution** from Actions on main with the PR number, its exact head SHA,
-and the site key. It checks the current raw manifest digest, named and
-aggregate pack references, old and new archive digests, data shape, and exact
-post-ID retention across retained and replacement shards. It reads only
-recognized archive members, runs no PR code, and has no write token. It prints
-a verification report. Leaving **Publish** unchecked changes nothing.
+### Automatic contributions
 
-After reviewing the exact proposal, run it again on main with **Publish**
-checked and the same exact PR head SHA. A separate job receives write access
-only after validation succeeds, rechecks the head and archive byte digests,
-and appends verified archives and the regenerated manifest in one commit.
-It never merges the submission or removes old files. Review the archive/metadata before enabling Publish. If future branch protection requires PRs, publication must write an approved publication PR or use an explicitly authorized bypass; the current workflow does not bypass branch rules. Keep the SHA-pinned V2 sample referenced by the workflow when retiring older packs, or deliberately replace the compatibility fixture. If main moved or a branch
-rule blocks the normal push, publication fails without changing the feed.
+A client draft PR from a branch in this cache repository with the name
+`cache-proposal/SITE_KEY/PROPOSAL_DIGEST` starts **Validate cache contribution**
+automatically. Creating that branch requires push access to the cache
+repository; grant that access only to contributors you trust. Fork proposals
+can still be reviewed manually; they never publish automatically.
+
+The read-only job checks that the PR only adds a proposal and archives for one
+site, then verifies against the published manifest. It checks archive
+checksums, metadata shape, and exact old post-ID retention with file, row, and
+time limits. It reads the proposed archive bytes as data. No submitted workflow
+or code is checked out or run.
+
+On success, the publisher uses the validator's plan to append the verified
+archives and a regenerated manifest in one commit. It never merges the raw
+draft or removes old files. It checks the exact PR head and current feed before
+pushing. Publication is serialized; GitHub can replace an older queued job with
+a newer one. A stale or superseded PR must sync and submit again, and a branch
+rule that blocks normal pushes fails without changing the feed. In Actions, look for the run named for the PR number. The draft stays open for its submission record.
+
+### Manual review and publication
+
+A maintainer can still run **Validate cache contribution** from Actions on
+`main` with the PR number, exact head SHA, and site key. Leave **Publish**
+unchecked for validation only. After reviewing the exact proposal, use the
+same inputs with **Publish** checked to publish via the same safeguards.
+Keep the SHA-pinned V2 seed shard when retiring older packs, or deliberately
+replace the compatibility fixture.
+
 Missing aggregate media and unique-file stats are intentionally not guessed. Review the metadata before publication: structural checks cannot
 detect arbitrary sensitive text or prove an upload's provenance. If the main
 manifest changes, re-sync, export, stage and validate again before publishing.

@@ -12,7 +12,7 @@ submissions/
 1. Save the exact current [published V2 manifest](../booru-cache/manifest-v2.json) as a separate file. In Argonaut, sync that site's published archives before exporting. If the feed changes before review, sync again and make a fresh proposal.
 2. Export to a local folder. Once the staging helper is available in this repo, run the command below from the repo root. It checks the export and copies the changed archives into a **new** staging directory. It does not upload anything.
 3. Copy the generated `submissions/<site>/` folder to your branch or fork and open a PR against this repo's `main`. Include only the generated proposal and its new `.7z` files. If using the GitHub web uploader, GitHub limits it to 25 MiB per file; use a normal Git push for larger archives.
-4. Wait for maintainer review. The workflow verifies the proposal against the current feed and checks that it retains every old post ID from the archives it replaces. The maintainer runs publication separately; **do not merge the submission PR into the live feed**. Do not edit `booru-cache/manifest-v2.json` or delete any published archive yourself.
+4. The client’s draft PRs from trusted, same-repository proposal branches validate and publish automatically. Fork and other manual proposals wait for maintainer review. **Do not merge a submission PR into the live feed**; the workflow publishes verified archives and the regenerated manifest separately. Do not edit `booru-cache/manifest-v2.json` or delete any published archive yourself.
 
 ```sh
 python tools/prepare_contribution.py --export-dir <export-folder> --base-manifest <saved-published-manifest.json> --site <site> --output <new-staging-folder>
