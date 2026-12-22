@@ -1,6 +1,6 @@
 import unittest
 
-from check_submission_paths import check_head, check_paths
+from check_submission_paths import check_head, check_paths, authorize_publish
 
 
 class CheckSubmissionPathsTests(unittest.TestCase):
@@ -19,6 +19,24 @@ class CheckSubmissionPathsTests(unittest.TestCase):
                        {"head": {"sha": "b" * 40}}, {"base": {"ref": "testing"}}):
             with self.assertRaises(ValueError):
                 check_head(pr | update, "a" * 40)
+
+    def test_automatic_and_owner_authorization(self):
+        pr = {"number": 9, "state": "open", "draft": True, "base": {"ref": "main"},
+              "head": {"ref": "cache-proposal/danbooru/" + "a" * 64,
+                       "sha": "b" * 40, "repo": {"id": 42}}, "user": {"id": 17}}
+        writers = [[{"id": 17, "permissions": {"push": True}}]]
+        authorize_publish(pr, 42, "danbooru", 41898282, writers)
+        external = pr | {"head": pr["head"] | {"repo": {"id": 44}}}
+        authorize_publish(external, 42, "danbooru", 8496821, [])
+        for candidate, site, actor, permissions in [
+            (external, "danbooru", 41898282, writers),
+            (pr, "danbooru", 17, writers),
+            (pr, "danbooru", 41898282, []),
+            (pr, "e621", 41898282, writers),
+            (pr | {"draft": False}, "danbooru", 41898282, writers),
+        ]:
+            with self.assertRaises(ValueError):
+                authorize_publish(candidate, 42, site, actor, permissions)
 
     def test_one_site_across_pages(self):
         check_paths([[self.added(self.proposal)], [self.added(self.archive)]], "danbooru")

@@ -54,13 +54,15 @@ jobs:
       needs.recount.outputs.plan != '' &&
       github.repository == 'The-Nautilus-Society/Argonaut-Cache' &&
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'schedule' || inputs.publish)
+      (github.event_name == 'schedule' || (inputs.publish && github.actor_id == '8496821'))
     needs: recount
     concurrency:
       group: cache-feed-publisher
       cancel-in-progress: false
     permissions:
-      contents: write
+      contents: read
+      id-token: write
+    environment: cache-publisher
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -73,10 +75,16 @@ jobs:
             /scripts/
             /booru-cache/manifest-v2.json
           sparse-checkout-cone-mode: false
+      - name: Obtain a short-lived cache publisher token
+        id: publisher-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0, supports workload federation
+        with:
+          client-id: ${{ vars.CACHE_PUBLISHER_CLIENT_ID }}
+          permission-contents: write
       - name: Publish just the verified hash counts
         env:
           RECOUNT_PLAN: ${{ needs.recount.outputs.plan }}
-          WRITE_TOKEN: ${{ github.token }}
+          WRITE_TOKEN: ${{ steps.publisher-token.outputs.token }}
         run: |
           set -euo pipefail
           python3 scripts/recount_cache_hashes.py stage "$GITHUB_SHA"

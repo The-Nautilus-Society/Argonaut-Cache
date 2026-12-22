@@ -4,27 +4,39 @@ import re
 import sys
 
 
-def choose(pull_pages, run_pages, repo_id):
+def automatic_site(pr, repo_id):
+    """Only the expected same-repository draft format can auto-publish."""
+    head = pr.get("head") or {}
+    match = re.fullmatch(r"cache-proposal/([a-z0-9]{1,32})/[0-9a-f]{64}", head.get("ref", ""))
+    number = pr.get("number")
+    if (pr.get("state") == "open" and pr.get("draft") is True
+            and pr.get("base", {}).get("ref") == "main"
+            and (head.get("repo") or {}).get("id") == repo_id
+            and match and re.fullmatch(r"[0-9a-f]{40}", head.get("sha", ""))
+            and type(number) is int and 1 <= number <= 9_999_999_999):
+        return match[1]
+    return None
+
+
+def approved_writer_ids(collaborator_pages):
+    return {user["id"] for page in collaborator_pages for user in page
+            if (user.get("permissions") or {}).get("push") is True}
+
+
+def choose(pull_pages, run_pages, repo_id, approved_ids):
     runs = [run for page in run_pages for run in page["workflow_runs"]]
-    # Do not queue validation behind a still-running manual or automatic run.
     if any(run["status"] != "completed" for run in runs):
         return None
     attempted = {run["display_title"] for run in runs}
     for pr in sorted((p for page in pull_pages for p in page), key=lambda p: p["number"]):
-        head = pr.get("head") or {}
-        match = re.fullmatch(r"cache-proposal/([a-z0-9]{1,32})/[0-9a-f]{64}", head.get("ref", ""))
-        sha = head.get("sha", "")
-        number = pr["number"]
-        if (pr.get("state") != "open" or not pr.get("draft")
-                or pr.get("base", {}).get("ref") != "main"
-                or (head.get("repo") or {}).get("id") != repo_id
-                or not match or not re.fullmatch(r"[0-9a-f]{40}", sha)
-                or type(number) is not int or not 1 <= number <= 9_999_999_999):
+        site = automatic_site(pr, repo_id)
+        if not site or (pr.get("user") or {}).get("id") not in approved_ids:
             continue
+        number, sha = pr["number"], pr["head"]["sha"]
         if f"Cache proposal #{number} @{sha} (publish)" in attempted:
             continue
         return {"ref": "main", "inputs": {
-            "pull_request": str(number), "commit": sha, "site": match[1], "publish": True,
+            "pull_request": str(number), "commit": sha, "site": site, "publish": True,
         }}
     return None
 
@@ -34,6 +46,8 @@ if __name__ == "__main__":
         pulls = json.load(f)
     with open(sys.argv[2]) as f:
         runs = json.load(f)
-    result = choose(pulls, runs, int(sys.argv[3]))
+    with open(sys.argv[4]) as f:
+        approved = approved_writer_ids(json.load(f))
+    result = choose(pulls, runs, int(sys.argv[3]), approved)
     if result:
         print(json.dumps(result))

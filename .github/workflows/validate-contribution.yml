@@ -54,12 +54,20 @@ jobs:
           SITE: ${{ inputs.site }}
           GH_TOKEN: ${{ github.token }}
           READ_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ inputs.publish }}
         run: |
           set -euo pipefail
           [[ "$PR" =~ ^[1-9][0-9]{0,9}$ && "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
           # Restrict the PR to additions in one site's submission
           # directory before fetching any candidate archive blobs.
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | python3 scripts/check_submission_paths.py --head "$EXPECTED"
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" > "$RUNNER_TEMP/proposal.json"
+          python3 scripts/check_submission_paths.py --head "$EXPECTED" < "$RUNNER_TEMP/proposal.json"
+          if [[ "$PUBLISH" == true ]]; then
+            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/collaborators?per_page=100" > "$RUNNER_TEMP/collaborators.json"
+            python3 scripts/check_submission_paths.py --authorize-publish "$SITE" \
+              --repo-id "$GITHUB_REPOSITORY_ID" --actor-id "$GITHUB_ACTOR_ID" \
+              --collaborators "$RUNNER_TEMP/collaborators.json" < "$RUNNER_TEMP/proposal.json"
+          fi
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" \
             | python3 scripts/check_submission_paths.py --site "$SITE"
           echo "site=$SITE" >> "$GITHUB_OUTPUT"
@@ -106,8 +114,10 @@ jobs:
       group: cache-feed-publisher
       cancel-in-progress: false
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
+      id-token: write
+    environment: cache-publisher
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -122,17 +132,31 @@ jobs:
           APPROVED_HEAD: ${{ inputs.commit }}
           VALIDATED_PLAN: ${{ needs.validate.outputs.plan }}
           FETCH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          SITE: ${{ inputs.site }}
         run: |
           set -euo pipefail
           [[ "$PR" =~ ^[1-9][0-9]{0,9}$ && "$APPROVED_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" > "$RUNNER_TEMP/proposal.json"
+          python3 scripts/check_submission_paths.py --head "$APPROVED_HEAD" < "$RUNNER_TEMP/proposal.json"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/collaborators?per_page=100" > "$RUNNER_TEMP/collaborators.json"
+          python3 scripts/check_submission_paths.py --authorize-publish "$SITE" \
+            --repo-id "$GITHUB_REPOSITORY_ID" --actor-id "$GITHUB_ACTOR_ID" \
+            --collaborators "$RUNNER_TEMP/collaborators.json" < "$RUNNER_TEMP/proposal.json"
           AUTH=$(printf 'x-access-token:%s' "$FETCH_TOKEN" | base64 -w0)
           echo "::add-mask::$AUTH"
           git -c "http.extraheader=AUTHORIZATION: basic $AUTH" fetch --no-tags --depth=1 origin "refs/pull/$PR/head"
           unset FETCH_TOKEN AUTH
           python3 scripts/publish_contribution.py
+      - name: Obtain a short-lived cache publisher token
+        id: publisher-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0, supports workload federation
+        with:
+          client-id: ${{ vars.CACHE_PUBLISHER_CLIENT_ID }}
+          permission-contents: write
       - name: Publish only if the validated base is still the tip
         env:
-          WRITE_TOKEN: ${{ github.token }}
+          WRITE_TOKEN: ${{ steps.publisher-token.outputs.token }}
           GH_TOKEN: ${{ github.token }}
           PR: ${{ inputs.pull_request }}
           APPROVED_HEAD: ${{ inputs.commit }}

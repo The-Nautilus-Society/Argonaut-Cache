@@ -32,11 +32,10 @@ and up to 48,000,000 compressed bytes and 500,000 rows per shard.
 ### Automatic contributions
 
 A client draft PR from a branch in this cache repository with the name
-`cache-proposal/SITE_KEY/PROPOSAL_DIGEST` is picked up by **Dispatch pending cache contributions** every five minutes
-(subject to GitHub scheduling), then **Validate cache contribution** runs on main.
+`cache-proposal/SITE_KEY/PROPOSAL_DIGEST` is picked up by **Dispatch pending cache contributions** every five minutes (subject to GitHub scheduling). Newer clients can also notify the dispatcher immediately with the `cache-contribution-ready` repository event. **Validate cache contribution** runs on main.
 No extra permissions are needed for the client token, and the public-repository
 protection against pull-request-target workflows remains enabled. Creating that branch requires push access to the cache
-repository; grant that access only to contributors you trust. Fork proposals
+repository, and the dispatcher and publisher both verify the PR author still has that access. Grant it only to approved contributors. Fork proposals
 can still be reviewed manually; they never publish automatically.
 
 The read-only job checks that the PR only adds a proposal and archives for one
@@ -44,6 +43,8 @@ site, then verifies against the published manifest. It checks archive
 checksums, metadata shape, and exact old post-ID retention with file, row, and
 time limits. It reads the proposed archive bytes as data. No submitted workflow
 or code is checked out or run.
+
+The two trusted main-branch workflows use a cache-only GitHub App with workload federation, not a shared user token or stored private key. The ordinary workflow token is read-only for contents.
 
 On success, the publisher uses the validator's plan to append the verified
 archives and a regenerated manifest in one commit. It never merges the raw
@@ -54,10 +55,10 @@ rule that blocks normal pushes fails without changing the feed. In Actions, look
 
 ### Manual review and publication
 
-A maintainer can still run **Validate cache contribution** from Actions on
+Anyone with workflow run access can run **Validate cache contribution** from Actions on
 `main` with the PR number, exact head SHA, and site key. Leave **Publish**
-unchecked for validation only. After reviewing the exact proposal, use the
-same inputs with **Publish** checked to publish via the same safeguards.
+unchecked for validation only. After reviewing the exact proposal, the repository owner uses the
+same inputs with **Publish** checked to publish via the same safeguards. The automatic dispatcher may publish only an eligible same-repository draft from a current writer. Raw proposals must never be merged.
 Keep the SHA-pinned V2 seed shard when retiring older packs, or deliberately
 replace the compatibility fixture.
 
