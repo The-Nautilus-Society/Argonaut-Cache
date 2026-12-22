@@ -1,13 +1,13 @@
 {
   "format": "stashddl-booru-cache",
   "version": 2,
-  "exported": 1797970620,
+  "exported": 1797970965,
   "packs": [
     {
       "booru": null,
       "label": "Every booru",
-      "posts": 19972686,
-      "tags": 8563587,
+      "posts": 19987303,
+      "tags": 8564065,
       "files": [
         {
           "file": "v2-atfbooru-4ee7bee0c9d62805396fdb2c929f15d5dc4349d8e3428662f5bcb595dcdafb08.7z",
@@ -542,11 +542,11 @@
           "content": "71fc17d105468bfc4a948675e8deb7fd90c449fb46aaaf8e55381685f2714a17"
         },
         {
-          "file": "v2-idolcomplex-6d33efe12de28b3af2178d0b2ea3a1d558e5498b03298c5adaa2dcb42eeca2da.7z",
-          "bytes": 137753,
-          "sha256": "6d33efe12de28b3af2178d0b2ea3a1d558e5498b03298c5adaa2dcb42eeca2da",
-          "posts": 4131,
-          "content": "6bb1da66d756956575b064b2d549e2607de9a9e58072a432d64bd96c2e06a782"
+          "file": "v2-idolcomplex-bf98b11af9b31324aedc7773327c423039c08f1d5c2e5dd8acaaa823c14d9add.7z",
+          "bytes": 498679,
+          "sha256": "bf98b11af9b31324aedc7773327c423039c08f1d5c2e5dd8acaaa823c14d9add",
+          "posts": 18748,
+          "content": "84f18d1db01380f1c36b244b26cafb4dfdd20792c63ed46e57fd4a4e838e0067"
         },
         {
           "file": "v2-konachan-f83ce610ec5c72080919c77e2501b281971ce2344e2cf0f8fc4ef55f5c208bb7.7z",
@@ -3407,21 +3407,15 @@
     {
       "booru": "idolcomplex",
       "label": "Idol Complex",
-      "posts": 4131,
-      "tags": 2096,
-      "mediaCounts": {
-        "images": 3566,
-        "videos": 470,
-        "gifs": 17,
-        "unknown": 78
-      },
+      "posts": 18748,
+      "tags": 2574,
       "files": [
         {
-          "file": "v2-idolcomplex-6d33efe12de28b3af2178d0b2ea3a1d558e5498b03298c5adaa2dcb42eeca2da.7z",
-          "bytes": 137753,
-          "sha256": "6d33efe12de28b3af2178d0b2ea3a1d558e5498b03298c5adaa2dcb42eeca2da",
-          "posts": 4131,
-          "content": "6bb1da66d756956575b064b2d549e2607de9a9e58072a432d64bd96c2e06a782"
+          "file": "v2-idolcomplex-bf98b11af9b31324aedc7773327c423039c08f1d5c2e5dd8acaaa823c14d9add.7z",
+          "bytes": 498679,
+          "sha256": "bf98b11af9b31324aedc7773327c423039c08f1d5c2e5dd8acaaa823c14d9add",
+          "posts": 18748,
+          "content": "84f18d1db01380f1c36b244b26cafb4dfdd20792c63ed46e57fd4a4e838e0067"
         }
       ],
       "fill": [
@@ -3463,7 +3457,7 @@
         ]
       ],
       "hashCounts": {
-        "uniqueFiles": 4131,
+        "uniqueFiles": 18748,
         "postsWithoutMd5": 0
       }
     },
