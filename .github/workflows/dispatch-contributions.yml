@@ -7,7 +7,7 @@ on:
   repository_dispatch:
     types: [cache-contribution-ready]
   # The client notification may arrive while a validator is still running.
-  # A finished validator wakes the same trusted dispatcher (even on failure).
+  # A finished validator may wake the dispatcher; the active run also drains the queue.
   workflow_run:
     workflows: [Validate cache contribution]
     types: [completed]
@@ -35,7 +35,7 @@ jobs:
         (github.event.workflow_run.event == 'workflow_dispatch' &&
          github.event.workflow_run.head_repository.id == github.repository_id))
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -43,28 +43,54 @@ jobs:
           persist-credentials: false
           sparse-checkout: /scripts/select_cache_proposal.py
           sparse-checkout-cone-mode: false
-      - name: Pick one pending approved-repository draft
+      - name: Drain pending approved-repository drafts
         env:
           GH_TOKEN: ${{ github.token }}
           REPO_ID: ${{ github.repository_id }}
         run: |
           set -euo pipefail
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&sort=created&direction=asc&per_page=100" > "$RUNNER_TEMP/pulls.json"
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/workflows/validate-contribution.yml/runs?event=workflow_dispatch&per_page=100" > "$RUNNER_TEMP/runs.json"
-          jq -r --argjson repo "$REPO_ID" '.[][] | select(.draft == true and .head.repo.id == $repo) | [.user.login] | @tsv' "$RUNNER_TEMP/pulls.json" | sort -u > "$RUNNER_TEMP/authors"
-          : > "$RUNNER_TEMP/permissions.ndjson"
-          while IFS= read -r login; do
-            [[ "$login" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,38}$ ]] || continue
-            if permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$login/permission"); then
-              jq -c . <<< "$permission" >> "$RUNNER_TEMP/permissions.ndjson"
-            else
-              echo "::warning::Could not verify a proposal author's repository permission; skipping."
+          # Scheduled and workflow_run events can be delayed or suppressed.
+          # Keep this one serialized dispatcher alive while a validator runs.
+          deadline=$((SECONDS + 6900))
+          submitted=""
+          visible_by=0
+          while (( SECONDS < deadline )); do
+            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/workflows/validate-contribution.yml/runs?event=workflow_dispatch&per_page=100" > "$RUNNER_TEMP/runs.json"
+            if [[ -n "$submitted" ]]; then
+              if jq -e --arg title "$submitted" 'any(.[] .workflow_runs[]; .display_title == $title)' "$RUNNER_TEMP/runs.json" >/dev/null; then
+                submitted=""
+              elif (( SECONDS >= visible_by )); then
+                echo "::warning::Dispatch not visible yet; refusing to repeat it. A later trigger can recheck."
+                exit 0
+              else
+                sleep 30
+                continue
+              fi
             fi
-          done < "$RUNNER_TEMP/authors"
-          jq -s . "$RUNNER_TEMP/permissions.ndjson" > "$RUNNER_TEMP/collaborators.json"
-          proposal=$(python3 scripts/select_cache_proposal.py "$RUNNER_TEMP/pulls.json" "$RUNNER_TEMP/runs.json" "$REPO_ID" "$RUNNER_TEMP/collaborators.json")
-          if [[ -z "$proposal" ]]; then
-            echo "No unattempted eligible draft, or a validator is already running."
-            exit 0
-          fi
-          printf '%s' "$proposal" | gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/validate-contribution.yml/dispatches" --input -
+            if jq -e 'any(.[] .workflow_runs[]; .status != "completed")' "$RUNNER_TEMP/runs.json" >/dev/null; then
+              sleep 30
+              continue
+            fi
+            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&sort=created&direction=asc&per_page=100" > "$RUNNER_TEMP/pulls.json"
+            jq -r --argjson repo "$REPO_ID" '.[][] | select(.draft == true and .head.repo.id == $repo) | [.user.login] | @tsv' "$RUNNER_TEMP/pulls.json" | sort -u > "$RUNNER_TEMP/authors"
+            : > "$RUNNER_TEMP/permissions.ndjson"
+            while IFS= read -r login; do
+              [[ "$login" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,38}$ ]] || continue
+              if permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$login/permission"); then
+                jq -c . <<< "$permission" >> "$RUNNER_TEMP/permissions.ndjson"
+              else
+                echo "::warning::Could not verify a proposal author's repository permission; skipping."
+              fi
+            done < "$RUNNER_TEMP/authors"
+            jq -s . "$RUNNER_TEMP/permissions.ndjson" > "$RUNNER_TEMP/collaborators.json"
+            proposal=$(python3 scripts/select_cache_proposal.py "$RUNNER_TEMP/pulls.json" "$RUNNER_TEMP/runs.json" "$REPO_ID" "$RUNNER_TEMP/collaborators.json")
+            if [[ -z "$proposal" ]]; then
+              echo "No unattempted eligible draft."
+              exit 0
+            fi
+            printf '%s' "$proposal" | gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/validate-contribution.yml/dispatches" --input -
+            submitted=$(jq -r '"Cache proposal #\(.inputs.pull_request) @\(.inputs.commit) (publish)"' <<< "$proposal")
+            visible_by=$((SECONDS + 180))
+            sleep 30
+          done
+          echo "Queue drain time limit reached; a later trigger can continue."
