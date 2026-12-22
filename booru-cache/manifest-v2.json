@@ -1,13 +1,13 @@
 {
   "format": "stashddl-booru-cache",
   "version": 2,
-  "exported": 1797967992,
+  "exported": 1797969304,
   "packs": [
     {
       "booru": null,
       "label": "Every booru",
-      "posts": 18663293,
-      "tags": 8348598,
+      "posts": 18663860,
+      "tags": 8348622,
       "files": [
         {
           "file": "v2-atfbooru-4ee7bee0c9d62805396fdb2c929f15d5dc4349d8e3428662f5bcb595dcdafb08.7z",
@@ -1312,11 +1312,11 @@
           "content": "9ef3f45bb40bdd3c9b14d35455be9038b0d4e622fe6187073b7366c8db17ab5c"
         },
         {
-          "file": "v2-sakugabooru-e25fc00ca975cc5a2c43dc6924055ffcbabe10d5e02195d90dc96f288c7b9831.7z",
-          "bytes": 7392594,
-          "sha256": "e25fc00ca975cc5a2c43dc6924055ffcbabe10d5e02195d90dc96f288c7b9831",
-          "posts": 288112,
-          "content": "58591c3a7b8f43d81348ae3a65b4a02a5d073f01c2981edf00fe3a38f8acc73c"
+          "file": "v2-sakugabooru-40a828417485ed001fe84c0e7dad36482c18ef26abd68f4f88be62edd303159b.7z",
+          "bytes": 7406262,
+          "sha256": "40a828417485ed001fe84c0e7dad36482c18ef26abd68f4f88be62edd303159b",
+          "posts": 288679,
+          "content": "c0d7e900c83f3bf4f3aaf9f56573d4c8e98884f933f2fc6efffdfa4fcb8be417"
         },
         {
           "file": "v2-sankaku-d57ddba2e3bdf5d7ba01e371e7a11d4a576283d1e8a0ca020c0d708049094ece.7z",
@@ -6041,21 +6041,15 @@
     {
       "booru": "sakugabooru",
       "label": "Sakugabooru",
-      "posts": 288112,
-      "tags": 20449,
-      "mediaCounts": {
-        "images": 9200,
-        "videos": 188413,
-        "gifs": 924,
-        "unknown": 89575
-      },
+      "posts": 288679,
+      "tags": 20473,
       "files": [
         {
-          "file": "v2-sakugabooru-e25fc00ca975cc5a2c43dc6924055ffcbabe10d5e02195d90dc96f288c7b9831.7z",
-          "bytes": 7392594,
-          "sha256": "e25fc00ca975cc5a2c43dc6924055ffcbabe10d5e02195d90dc96f288c7b9831",
-          "posts": 288112,
-          "content": "58591c3a7b8f43d81348ae3a65b4a02a5d073f01c2981edf00fe3a38f8acc73c"
+          "file": "v2-sakugabooru-40a828417485ed001fe84c0e7dad36482c18ef26abd68f4f88be62edd303159b.7z",
+          "bytes": 7406262,
+          "sha256": "40a828417485ed001fe84c0e7dad36482c18ef26abd68f4f88be62edd303159b",
+          "posts": 288679,
+          "content": "c0d7e900c83f3bf4f3aaf9f56573d4c8e98884f933f2fc6efffdfa4fcb8be417"
         }
       ],
       "fill": [
@@ -6073,7 +6067,7 @@
         ]
       ],
       "hashCounts": {
-        "uniqueFiles": 288112,
+        "uniqueFiles": 288679,
         "postsWithoutMd5": 0
       }
     },
