@@ -1,0 +1,11 @@
+{
+  "baseManifestSha256": "24ae994b823abbfa5b2b7ea85509eb872af09580c6b9bf4c2df5965e180c903c",
+  "baseSiteSha256": "1d1106e721c422066a8d32f7b15dd94346181eb4aaaec9d213d026453db51193",
+  "site": "yandere",
+  "replace": [
+    "v2-yandere-6c2ff6dc7d6f107a8edab05c12bf88789d191aae0daf7412f717e1715439c4dd.7z"
+  ],
+  "archives": [
+    "v2-yandere-5b7bef0a4a856f452d753f5b0c8cb92868ade707f99a58493fbd52db36309f11.7z"
+  ]
+}
