@@ -1,0 +1,11 @@
+{
+  "baseManifestSha256": "06c61af5255229bf272f27841ebe977cc879e6d45a7ef137ce953949e982ae5f",
+  "baseSiteSha256": "a6743a4dd186f36b9823e20c7914bf5dc5ac06baa927b203e34b151f36a47568",
+  "site": "idolcomplex",
+  "replace": [
+    "v2-idolcomplex-6d33efe12de28b3af2178d0b2ea3a1d558e5498b03298c5adaa2dcb42eeca2da.7z"
+  ],
+  "archives": [
+    "v2-idolcomplex-bf98b11af9b31324aedc7773327c423039c08f1d5c2e5dd8acaaa823c14d9add.7z"
+  ]
+}
