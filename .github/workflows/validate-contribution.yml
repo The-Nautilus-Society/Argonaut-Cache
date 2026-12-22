@@ -1,5 +1,5 @@
 name: Validate cache contribution
-run-name: Cache proposal #${{ inputs.pull_request || github.event.pull_request.number }}
+run-name: "Cache proposal #${{ inputs.pull_request || github.event.pull_request.number }}"
 
 on:
   pull_request_target:

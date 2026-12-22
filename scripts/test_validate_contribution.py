@@ -22,12 +22,13 @@ def make_7z(members):
         return Path(directory, "fixture.7z").read_bytes()
 
 
-def shard(*posts, site="sample", literal_url=None):
+def shard(*posts, site="sample", literal_url=None, md5s=None):
     meta = json.dumps({"format": FORMAT, "version": 2, "booru": site,
                        "exported": 0, "fill": []}).encode()
     url = (literal_url or "").encode()
+    md5s = md5s or {}
     body = HEADER + b"\n" + b"".join(
-        site.encode() + b"\t" + str(post).encode() + b"\t\t" + url + b"\t\t\t0\n" for post in posts)
+        site.encode() + b"\t" + str(post).encode() + b"\t" + md5s.get(post, "").encode() + b"\t" + url + b"\t\t\t0\n" for post in posts)
     data = make_7z(dict(zip(ENTRIES, (meta, b"fixture\n", body))))
     fname = f"v2-sample-{sha(data)}.7z"
     return fname, data
@@ -35,15 +36,15 @@ def shard(*posts, site="sample", literal_url=None):
 
 class Contribution(unittest.TestCase):
     def evaluate(self, replacement, *, stale=False, bad_hash=False, wrong_site=False,
-                 literal_url=None, aggregate_bad=False):
-        before = [shard(1, 2), shard(8)]
-        add = [shard(*group, site="other" if wrong_site else "sample", literal_url=literal_url)
+                 literal_url=None, aggregate_bad=False, old_md5s=None, new_md5s=None):
+        before = [shard(1, 2, md5s=old_md5s), shard(8, 9, md5s=old_md5s)]
+        add = [shard(*group, site="other" if wrong_site else "sample", literal_url=literal_url, md5s=new_md5s)
                for group in replacement]
         index = [{"file": name, "sha256": sha(data), "bytes": len(data), "posts": n}
-                 for (name, data), n in zip(before, [2, 1])]
+                 for (name, data), n in zip(before, [2, 2])]
         manifest = json.dumps({"format": FORMAT, "version": 2, "packs": [
             {"booru": None, "files": [] if aggregate_bad else index},
-            {"booru": "sample", "posts": 3, "files": index},
+            {"booru": "sample", "posts": 4, "files": index},
         ]}).encode()
         proposal = json.dumps({"site": "sample", "baseManifestSha256": "0"*64 if stale else sha(manifest),
                                "replace": [before[0][0]], "archives": [n for n, _ in add]}).encode()
@@ -60,7 +61,20 @@ class Contribution(unittest.TestCase):
 
     def test_accept_resharded_superset(self):
         result = self.evaluate([[1], [2, 3, "abc9"]])
-        self.assertEqual((result["basePosts"], result["candidatePosts"], result["candidateTags"]), (3, 5, 3))
+        self.assertEqual((result["basePosts"], result["candidatePosts"], result["candidateTags"]), (4, 6, 3))
+
+    def test_hash_counts_across_retained_and_new_shards(self):
+        result = self.evaluate(
+            [[1], [2, 3, 4]],
+            old_md5s={1: "f" * 32, 8: "a" * 32, 9: "legacy-invalid"},
+            new_md5s={1: "A" * 32, 2: "a" * 32, 3: "b" * 32},
+        )
+        self.assertEqual(result["candidatePosts"], 6)
+        self.assertEqual(result["candidateHashCounts"], {"uniqueFiles": 2, "postsWithoutMd5": 2})
+
+    def test_proposed_invalid_md5_still_fails_strict_validation(self):
+        with self.assertRaisesRegex(ValueError, "invalid MD5 field"):
+            self.evaluate([[1, 2]], new_md5s={1: "invalid"})
 
     def test_reject_more_posts_with_one_missing(self):
         with self.assertRaisesRegex(ValueError, "loses 1"):
@@ -94,15 +108,18 @@ class Contribution(unittest.TestCase):
             {"booru": None, "hashCounts": {}, "mediaCounts": {}, "files": []},
             {"booru": "sample", "posts": 2, "tags": 1, "fill": [["sample", "", "old", 1]],
              "files": [{"file": "drop.7z", "posts": 1}, keep], "mediaCounts": {}, "hashCounts": {}},
-            {"booru": "other", "posts": 7, "tags": 5, "files": [other], "mediaCounts": {}},
+            {"booru": "other", "posts": 7, "tags": 5, "files": [other], "mediaCounts": {},
+             "hashCounts": {"uniqueFiles": 5, "postsWithoutMd5": 1}},
         ]}
         plan = {"site": "sample", "candidatePosts": 4, "candidateTags": 3,
+                "candidateHashCounts": {"uniqueFiles": 2, "postsWithoutMd5": 1},
                 "replace": ["drop.7z"], "archives": [new]}
         report = candidate_manifest(before, plan, 11)
         aggregate, changed, retained = report["packs"]
         self.assertEqual((aggregate["posts"], aggregate["tags"], aggregate["files"]), (11, 8, [keep, new, other]))
         self.assertNotIn("hashCounts", aggregate)
         self.assertNotIn("mediaCounts", changed)
+        self.assertEqual(changed["hashCounts"], plan["candidateHashCounts"])
         self.assertEqual(changed["fill"], before["packs"][1]["fill"])
         self.assertEqual(retained, before["packs"][2])
         self.assertIn("mediaCounts", before["packs"][1])

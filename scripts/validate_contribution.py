@@ -126,7 +126,8 @@ def public_pattern(value):
             "URL pattern must have a public hostname")
 
 
-def parse_archive(site, data, strict):
+def parse_archive(site, data, strict, *, on_md5=None):
+    """Parse one shard; optionally collect decoded MD5 bytes or None for each valid row."""
     pack = entries(data)
     meta = json_object(pack[b"pack.json"])
     require((meta.get("format"), meta.get("version"), meta.get("booru")) == (FORMAT, 2, site),
@@ -171,6 +172,8 @@ def parse_archive(site, data, strict):
         require(post not in ids, "duplicate post ID in shard")
         ids.add(post)
         require(len(ids) <= 500_000, "archive has too many rows")
+        if on_md5 is not None:
+            on_md5(bytes.fromhex(md5.decode("ascii")) if HASH.fullmatch(md5) else None)
     require(ids, "empty archive")
     return ids, digest.hexdigest(), count
 
@@ -207,11 +210,22 @@ def verify(base, head, site, read=read_blob):
 
     removed, proposed = set(), set()
     site_tags = 0
+    hashes = set()
+    posts_without_md5 = 0
+
+    def collect_md5(md5):
+        nonlocal posts_without_md5
+        if md5 is None:
+            posts_without_md5 += 1
+        else:
+            hashes.add(md5)
+
     for name, info in old.items():
         payload = read(base, "booru-cache/" + name, MAX_FILE)
         require(sha(payload) == info["sha256"] == archive_name(site, name)
                 and len(payload) == info["bytes"], "published archive does not match manifest")
-        ids, content, tags = parse_archive(site, payload, strict=False)
+        ids, content, tags = parse_archive(site, payload, strict=False,
+                                           on_md5=None if name in drops else collect_md5)
         if name not in drops:
             site_tags += tags
         require(len(ids) == info["posts"] and (not info.get("content") or info["content"] == content),
@@ -228,7 +242,7 @@ def verify(base, head, site, read=read_blob):
         data = read(head, root + name, MAX_FILE)
         digest = sha(data)
         require(digest == archive_name(site, name), "proposal archive digest mismatch")
-        ids, content, tags = parse_archive(site, data, strict=True)
+        ids, content, tags = parse_archive(site, data, strict=True, on_md5=collect_md5)
         site_tags += tags
         require(not proposed.intersection(ids), "duplicate post ID across proposed shards")
         proposed.update(ids)
@@ -238,6 +252,7 @@ def verify(base, head, site, read=read_blob):
     require(removed <= proposed, f"proposal loses {len(removed - proposed)} published post IDs")
     return {"site": site, "baseManifestSha256": sha(manifest_bytes),
             "basePosts": before, "candidatePosts": len(proposed), "candidateTags": site_tags,
+            "candidateHashCounts": {"uniqueFiles": len(hashes), "postsWithoutMd5": posts_without_md5},
             "replace": sorted(drops), "archives": files}
 
 

@@ -21,7 +21,13 @@ def candidate_manifest(manifest, plan, published_at):
             "validated plan and manifest disagree on post total")
     # This contribution cannot know original media types from sanitized URLs,
     # and cross-site MD5 counts are not the sum of per-site distinct counts.
-    site_pack.pop("hashCounts", None)
+    counts = plan["candidateHashCounts"]
+    require(set(counts) == {"uniqueFiles", "postsWithoutMd5"} and
+            all(type(value) is int and value >= 0 for value in counts.values()) and
+            sum(counts.values()) <= site_pack["posts"] and
+            bool(counts["uniqueFiles"]) == (counts["postsWithoutMd5"] < site_pack["posts"]),
+            "invalid validated MD5 counts")
+    site_pack["hashCounts"] = counts.copy()
     site_pack.pop("mediaCounts", None)
     aggregate, = [pack.copy() for pack in packs if pack["booru"] is None]
     aggregate.update(posts=sum(pack["posts"] for pack in named),
