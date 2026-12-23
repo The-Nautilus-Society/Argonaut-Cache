@@ -1,0 +1,11 @@
+{
+  "baseManifestSha256": "94236aadf60be125c012443ce11d9db689682aa53e098912cf7b1f07d9a16ee7",
+  "baseSiteSha256": "f72ff67aafc4b85e06e706f49f8d0dd71a7fe356041d125f8a3423bed6572229",
+  "site": "safebooruorg",
+  "replace": [
+    "v2-safebooruorg-da5eb2540db55d1812f1168377e990652ef5777f92e49b1137761596ccc5df2d.7z"
+  ],
+  "archives": [
+    "v2-safebooruorg-12c43fbc20b6bfc28ff6778b61d61bd77e246410527f182e115f7dd8089e8ff8.7z"
+  ]
+}
