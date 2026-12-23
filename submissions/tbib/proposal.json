@@ -1,0 +1,13 @@
+{
+  "baseManifestSha256": "94236aadf60be125c012443ce11d9db689682aa53e098912cf7b1f07d9a16ee7",
+  "baseSiteSha256": "8c6487173246e156ef6bcbbcf9e6e66fcb7cf346b1eb0d5ca0a768b1ef8119b2",
+  "site": "tbib",
+  "replace": [
+    "v2-tbib-44e008b0b452f23a68e132fa1ac73f381cdff790f874ce13c4d6a58dd913dbe2.7z",
+    "v2-tbib-9aa0a699d79fe1ecadcb13a955c6490705c79507a1c9ed03106e6fb52b5eaf1c.7z"
+  ],
+  "archives": [
+    "v2-tbib-bc7f4e4ca7773b186472a83e316114370b0f292798ed1e15285ea8d7abc64181.7z",
+    "v2-tbib-fac57c0ae888f76f7279cb48ee093ff74be2043755aac269f659f13e77b193f6.7z"
+  ]
+}
