@@ -1,0 +1,15 @@
+{
+  "baseManifestSha256": "94236aadf60be125c012443ce11d9db689682aa53e098912cf7b1f07d9a16ee7",
+  "baseSiteSha256": "b3dc9605adfd131b837910d34cd1b33da6840c35de00f75f30b4cde5d1ec6c68",
+  "site": "rule34",
+  "replace": [
+    "v2-rule34-2fe4d60d3428f3f0b7e852d9bd4730eb34d7f586d0ba20c8cf8dd5c2eb447833.7z",
+    "v2-rule34-71b99a81b440c1ea8b2fdff68485531538ee0a02efbac591754580b002e4d37e.7z",
+    "v2-rule34-76bae99f358fc51e8d660fa94df0fcf234d528f51f368bdb07a3465c94ddcd94.7z"
+  ],
+  "archives": [
+    "v2-rule34-7ae45d50b900c98a49318f9e6e603248caec847ce76b08792ccdd83b26080fe8.7z",
+    "v2-rule34-974b0751444e5197e694bbf3890f25d3be7e6e38419ab6e89d5625c435babe4a.7z",
+    "v2-rule34-b33161baec9becca68effd05008d8b9f8e48dac7e975f279a1248cb859efec55.7z"
+  ]
+}
