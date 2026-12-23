@@ -1,0 +1,11 @@
+{
+  "baseManifestSha256": "471a3dbd646f2bc7fc22cb596dc112c5117c430fe35a5fbcf24f5d4f2ea88650",
+  "baseSiteSha256": "feb84020bcd1be39e8bf92b9c1aeaed985d8a42e4c61e7f1bcaf577d265e9415",
+  "site": "danbooru",
+  "replace": [
+    "v2-danbooru-73e4aef968dbafd24b774b19a2df06897b8eb110b60fa755115cdf953232da52.7z"
+  ],
+  "archives": [
+    "v2-danbooru-090ed04004ad31d1a800a21c1db63a7a74cba3324fcef1bed2983c8e4c92e263.7z"
+  ]
+}
