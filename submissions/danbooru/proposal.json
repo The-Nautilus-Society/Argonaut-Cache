@@ -1,0 +1,19 @@
+{
+  "baseManifestSha256": "2707df512098c08555c7fd423f6ea407f7a68c8fd481f9c80fd608409d67db05",
+  "baseSiteSha256": "3a1fb36fc8bc43b61fc4ff01dac356b2443ea7ecb83472ee64311f826a6b3b42",
+  "site": "danbooru",
+  "replace": [
+    "v2-danbooru-23a6dc1c8d77a82992141869306b702da9fae3134b0d8eb66af5c431f29b1ceb.7z",
+    "v2-danbooru-4dc3906c853608a719724df0e91b2b228a112fec7b3499c2e6ef0f03f417ae90.7z",
+    "v2-danbooru-68387faa22b0d306bdedf4291984540b28bf5c51a7cc4fbcc650859a3bf5ecde.7z",
+    "v2-danbooru-a680e5695406ea5f3f23f01fadadb13ead5993b06e71ff8a53c31d80479944b2.7z",
+    "v2-danbooru-b1b62a285fd193aeb4132801e278c2c1d728bc6b5a734f628e146ec435303bb1.7z"
+  ],
+  "archives": [
+    "v2-danbooru-7246fdc42540b81b30adf4f8a83217446e018c43f86644f5bf92b20bde2d6865.7z",
+    "v2-danbooru-864d8a12f1e83ae4ef9d8dc3476a6a33a2368437155580d7d3281dc0f9c048f9.7z",
+    "v2-danbooru-b2d4553bb3340106c7b445eacf3fa5df9f86cd437f9bacbab72583e51e000fd9.7z",
+    "v2-danbooru-ce38bd3f5fc1ad6edab7b48a1f2aa4a8a621ad5415946c17d5c7243c6546a25c.7z",
+    "v2-danbooru-e4f7be489ebaae8a47885f8fd1688967368645d1c09b4a1171ea08cdce679f1f.7z"
+  ]
+}
