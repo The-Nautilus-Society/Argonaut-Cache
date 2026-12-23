@@ -1,0 +1,19 @@
+{
+  "baseManifestSha256": "f222d74c0234fcfac90f7bdf0c3318139e043275daa0a4e7d4af6fe4d52efbec",
+  "baseSiteSha256": "67470e7d11376ad8c79b79f237d301cc85d3d973979e922037d768cd37b491e7",
+  "site": "safebooruorg",
+  "replace": [
+    "v2-safebooruorg-0e5d623919747504ffcef7a7a953847cd1e88c4d559b6a8aca8a78470fbf4a2e.7z",
+    "v2-safebooruorg-117ee95ccbbb76d2479ba59a07ea62c03f6dcfacdc2acfe7327958b6dd53ddce.7z",
+    "v2-safebooruorg-3f4846c7d904fa26fbd4056d35d1a2eeca34548eaad063e87857d2d3642a33d0.7z",
+    "v2-safebooruorg-e2f8f29fe2cb5fbde34609596d6b29c57267a2a0fa4202b8bdbb92c88855d62a.7z",
+    "v2-safebooruorg-f99c5413df986cffcad1ecd5bbb79796127af90c4b33ff687a212bc470fd657f.7z"
+  ],
+  "archives": [
+    "v2-safebooruorg-1005eaf14701a7acf7af961c14e3292d10cf71e9872794d46292953f57815144.7z",
+    "v2-safebooruorg-3050ebfb3eaf8bb21c4db01ab3bf38abb97aab817b186b227d5abdf4dd25f78a.7z",
+    "v2-safebooruorg-6c56b934f7c5fe701fdbf74d238b0fda5702286c9ababe96d193b14dc8429730.7z",
+    "v2-safebooruorg-a26d369fb30f4a5d94f8ea34940e5565c39be83f20334484658f80f9067093bb.7z",
+    "v2-safebooruorg-da5eb2540db55d1812f1168377e990652ef5777f92e49b1137761596ccc5df2d.7z"
+  ]
+}
