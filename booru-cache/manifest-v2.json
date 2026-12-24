@@ -1780,7 +1780,11 @@
           "posts": 271873,
           "content": "b255e83edc49b21d116d39f29761411a61d05bd3767af84054c56da1fa2c39b6"
         }
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 17224282,
+        "postsWithoutMd5": 97759
+      }
     },
     {
       "booru": "atfbooru",
