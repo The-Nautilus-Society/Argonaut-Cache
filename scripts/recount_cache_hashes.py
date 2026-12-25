@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recount MD5 statistics without changing any published cache archive."""
+"""Recount MD5 and media statistics without changing any published cache archive."""
 import argparse
 from contextlib import closing
 import json
@@ -14,6 +14,7 @@ import tempfile
 from validate_contribution import (
     FORMAT, MAX_FILE, MAX_FILES, MAX_ROWS, SITE, archive_name, json_object,
     parse_archive, post_index, record_published_ids, read_blob, require, sha,
+    MEDIA_KEYS, media_counts, valid_media_counts,
 )
 
 MANIFEST = "booru-cache/manifest-v2.json"
@@ -102,6 +103,7 @@ class HashCounter:
 def recount(base, raw, scratch, read=read_blob):
     aggregate, packs = index(json_object(raw))
     counts = {}
+    media_sites = {}
     with closing(sqlite3.connect(scratch / "hashes.sqlite3")) as conn, \
             closing(sqlite3.connect(scratch / "posts.sqlite3")) as posts:
         hashes = HashCounter(conn)
@@ -111,12 +113,18 @@ def recount(base, raw, scratch, read=read_blob):
             hashes.start_site(number)
             posts.execute("DELETE FROM posts")
             seen = 0
+            media = media_counts()
+
+            def collect_media(kind):
+                media[kind] += 1
+
             for row in pack["files"]:
                 data = read(base, "booru-cache/" + row["file"], MAX_FILE)
                 require(len(data) == row["bytes"] and sha(data) == row["sha256"],
                         "published archive does not match manifest")
                 ids, digest, _ = parse_archive(
-                    site, data, strict=False, on_md5=hashes.record, published_sha=row["sha256"],
+                    site, data, strict=False, on_md5=hashes.record, on_media=collect_media,
+                    published_sha=row["sha256"],
                 )
                 require(len(ids) == row["posts"] and (not row.get("content") or row["content"] == digest),
                         "published archive post count or content digest mismatch")
@@ -126,11 +134,14 @@ def recount(base, raw, scratch, read=read_blob):
             posts.commit()
             require(seen == pack["posts"], "published site post total mismatch")
             counts[site] = hashes.finish_site()
+            media_sites[site] = media
             missing += counts[site]["postsWithoutMd5"]
             print(f"Counted {site}: {seen:,} posts", file=sys.stderr, flush=True)
         (unique,) = conn.execute("SELECT count(*) FROM hashes").fetchone()
     result = {"base": base, "manifestSha256": sha(raw), "sites": counts,
-              "aggregate": {"uniqueFiles": unique, "postsWithoutMd5": missing}}
+              "aggregate": {"uniqueFiles": unique, "postsWithoutMd5": missing},
+              "mediaSites": media_sites,
+              "mediaAggregate": {key: sum(m[key] for m in media_sites.values()) for key in MEDIA_KEYS}}
     # Consult the same invariant checks used on the publication side.
     check_counts(result, aggregate, packs)
     return result
@@ -150,6 +161,12 @@ def check_counts(plan, aggregate, packs):
     uniques = [row["uniqueFiles"] for row in sites.values()]
     require(whole["postsWithoutMd5"] == sum(row["postsWithoutMd5"] for row in sites.values())
             and max(uniques) <= whole["uniqueFiles"] <= sum(uniques), "invalid aggregate counts")
+    media_sites, media_whole = plan["mediaSites"], plan["mediaAggregate"]
+    require(media_sites.keys() == packs.keys()
+            and all(valid_media_counts(media_sites[site], pack["posts"]) for site, pack in packs.items())
+            and valid_media_counts(media_whole, aggregate["posts"])
+            and all(media_whole[key] == sum(site[key] for site in media_sites.values()) for key in MEDIA_KEYS),
+            "invalid media counts")
 
 
 def with_counts(raw, plan):
@@ -159,7 +176,9 @@ def with_counts(raw, plan):
     check_counts(plan, aggregate, packs)
     for site, row in packs.items():
         row["hashCounts"] = plan["sites"][site]
+        row["mediaCounts"] = plan["mediaSites"][site]
     aggregate["hashCounts"] = plan["aggregate"]
+    aggregate["mediaCounts"] = plan["mediaAggregate"]
     return manifest
 
 
@@ -167,7 +186,9 @@ def stats_present(raw):
     aggregate, packs = index(json_object(raw))
     try:
         check_counts({"sites": {site: pack["hashCounts"] for site, pack in packs.items()},
-                      "aggregate": aggregate["hashCounts"]}, aggregate, packs)
+                      "aggregate": aggregate["hashCounts"],
+                      "mediaSites": {site: pack["mediaCounts"] for site, pack in packs.items()},
+                      "mediaAggregate": aggregate["mediaCounts"]}, aggregate, packs)
     except (KeyError, ValueError):
         return False
     return True
@@ -211,6 +232,6 @@ if __name__ == "__main__":
     try:
         main()
     except (ValueError, KeyError, TypeError, OSError, sqlite3.Error, subprocess.SubprocessError) as exc:
-        print(f"Hash recount refused: {exc}" if type(exc) is ValueError else
-              "Hash recount failed on malformed data or unavailable local resources.", file=sys.stderr)
+        print(f"Cache recount refused: {exc}" if type(exc) is ValueError else
+              "Cache recount failed on malformed data or unavailable local resources.", file=sys.stderr)
         sys.exit(1)

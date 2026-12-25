@@ -2,6 +2,9 @@
 import json
 import re
 import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "creator-links"))
+from stale_retry import retryable_attempts
 
 
 def automatic_site(pr, repo_id):
@@ -26,17 +29,16 @@ def approved_writer_ids(permissions):
             and (entry.get("user") or {}).get("id") is not None}
 
 
-def choose(pull_pages, run_pages, repo_id, approved_ids):
+def choose(pull_pages, run_pages, repo_id, approved_ids, base=None, jobs_by_id=None):
     runs = [run for page in run_pages for run in page["workflow_runs"]]
     if any(run["status"] != "completed" for run in runs):
         return None
-    attempted = {run["display_title"] for run in runs}
     for pr in sorted((p for page in pull_pages for p in page), key=lambda p: p["number"]):
         site = automatic_site(pr, repo_id)
         if not site or (pr.get("user") or {}).get("id") not in approved_ids:
             continue
         number, sha = pr["number"], pr["head"]["sha"]
-        if f"Cache proposal #{number} @{sha} (publish)" in attempted:
+        if not retryable_attempts(f"Cache proposal #{number} @{sha} (publish)", runs, base, jobs_by_id or {}):
             continue
         return {"ref": "main", "inputs": {
             "pull_request": str(number), "commit": sha, "site": site, "publish": True,
@@ -51,6 +53,8 @@ if __name__ == "__main__":
         runs = json.load(f)
     with open(sys.argv[4]) as f:
         approved = approved_writer_ids(json.load(f))
-    result = choose(pulls, runs, int(sys.argv[3]), approved)
+    base = sys.argv[5] if len(sys.argv) > 5 else None
+    jobs = json.load(open(sys.argv[6])) if len(sys.argv) > 6 else {}
+    result = choose(pulls, runs, int(sys.argv[3]), approved, base, jobs)
     if result:
         print(json.dumps(result))

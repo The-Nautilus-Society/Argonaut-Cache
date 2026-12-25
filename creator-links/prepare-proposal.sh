@@ -38,7 +38,7 @@ extract_data() {
 if [[ "${3:-}" == "--validate-pr" ]] &&
    ! jq -e 'any(.files[]; .filename | startswith("creator-links/contributions/"))' "$prefix-compare.json" >/dev/null &&
    ! jq -e '.head.ref | startswith("creator-links/contribution-")' "$prefix-pr.json" >/dev/null; then
-  for name in linked_accounts.json creator_profiles.json creator_profiles_v2.json; do
+  for name in linked_accounts.json creator_profiles.json creator_profiles_v2.json creator_profiles_v3.json; do
     if jq -e --arg path "creator-links/$name" 'any(.files[]; .filename == $path)' "$prefix-compare.json" >/dev/null; then
       extract_data "creator-links/$name" "$prefix-$name"
       if [[ "$name" == linked_accounts.json ]]; then
@@ -79,6 +79,6 @@ elif [[ "${PREFER_PROPOSAL_NAMES:-false}" == true ]]; then
   name_options+=(--prefer-proposal-names)
 fi
 python3 creator-links/profiles.py creator-links/creator_profiles.json \
-  --legacy creator-links/linked_accounts.json --compact-feed creator-links/creator_profiles_v2.json --site-ids creator-links/site_ids.json \
+  --legacy creator-links/linked_accounts.json --compact-feed creator-links/creator_profiles_v2.json --social-feed creator-links/creator_profiles_v3.json --site-ids creator-links/site_ids.json \
   --merge "$prefix-proposal.json" --output "$prefix-published.json" \
-  --legacy-output "$prefix-legacy.json" --compact-output "$prefix-v2.json" "${name_options[@]}"
+  --legacy-output "$prefix-legacy.json" --compact-output "$prefix-v2.json" --social-output "$prefix-v3.json" "${name_options[@]}"

@@ -170,6 +170,7 @@ jobs:
           client-id: ${{ vars.CACHE_PUBLISHER_CLIENT_ID }}
           permission-contents: write
       - name: Publish only if the validated base is still the tip
+        id: publish-cache
         env:
           WRITE_TOKEN: ${{ steps.publisher-token.outputs.token }}
           GH_TOKEN: ${{ github.token }}
@@ -182,7 +183,12 @@ jobs:
           refs=$(git -c "http.extraheader=AUTHORIZATION: basic $AUTH" ls-remote origin refs/heads/main "refs/pull/$PR/head")
           remote=$(awk '$2 == "refs/heads/main" {print $1}' <<< "$refs")
           pr_head=$(awk -v ref="refs/pull/$PR/head" '$2 == ref {print $1}' <<< "$refs")
-          [[ "$remote" == "$(git rev-parse HEAD^)" && "$pr_head" == "$APPROVED_HEAD" ]]
+          [[ "$pr_head" == "$APPROVED_HEAD" && "$remote" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.state + " " + .head.sha')" == "open $APPROVED_HEAD" ]]
+          if [[ "$remote" != "$(git rev-parse HEAD^)" ]]; then
+            echo "stale_main=true" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
           # Normal fast-forward push. A concurrent update fails safely.
           git -c "http.extraheader=AUTHORIZATION: basic $AUTH" push origin HEAD:refs/heads/main
           printf 'Published the verified cache from PR #%s (%s) in commit %s. The draft was not merged.\n' \
@@ -208,6 +214,10 @@ jobs:
               echo "::warning::Published successfully but could not close the draft."
             fi
           fi
+
+      - name: Confirm stale-main retry eligibility
+        if: failure() && steps.publish-cache.outputs.stale_main == 'true'
+        run: echo "Main advanced before publication; a new dispatch must revalidate."
 
   # Profile drafts use the same trusted publisher workflow and protected
   # environment. Submitted files are data only, never executable code.
@@ -270,10 +280,11 @@ jobs:
           bash creator-links/prepare-proposal.sh "$PR" "$EXPECTED"
           cp "$RUNNER_TEMP/creator-profile-published.json" creator-links/creator_profiles.json
           cp "$RUNNER_TEMP/creator-profile-v2.json" creator-links/creator_profiles_v2.json
+          cp "$RUNNER_TEMP/creator-profile-v3.json" creator-links/creator_profiles_v3.json
           cp "$RUNNER_TEMP/creator-profile-legacy.json" creator-links/linked_accounts.json
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add creator-links/creator_profiles.json creator-links/creator_profiles_v2.json creator-links/linked_accounts.json
+          git add creator-links/creator_profiles.json creator-links/creator_profiles_v2.json creator-links/creator_profiles_v3.json creator-links/linked_accounts.json
           if ! git diff --cached --quiet; then
             git commit -m "Publish reviewed creator profile contribution #$PR"
           fi
@@ -284,6 +295,7 @@ jobs:
           client-id: ${{ vars.CACHE_PUBLISHER_CLIENT_ID }}
           permission-contents: write
       - name: Publish only if both exact baseline and reviewed PR head still match
+        id: publish-profiles
         env:
           WRITE_TOKEN: ${{ steps.publisher-token.outputs.token }}
           GH_TOKEN: ${{ github.token }}
@@ -298,7 +310,11 @@ jobs:
           refs=$(git -c "http.extraheader=AUTHORIZATION: basic $AUTH" ls-remote origin refs/heads/main "refs/pull/$PR/head")
           remote=$(awk '$2 == "refs/heads/main" {print $1}' <<< "$refs")
           pr_head=$(awk -v ref="refs/pull/$PR/head" '$2 == ref {print $1}' <<< "$refs")
-          [[ "$remote" == "$BASE" && "$pr_head" == "$EXPECTED" ]]
+          [[ "$pr_head" == "$EXPECTED" && "$remote" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$remote" != "$BASE" ]]; then
+            echo "stale_main=true" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.state + " " + .head.sha')" == "open $EXPECTED" ]]
           # Normal fast-forward push only. Concurrent Booru or profile publications
           # fail safely; dispatch again to merge against the new current baseline.
@@ -328,3 +344,7 @@ jobs:
               echo "::warning::Published but could not close the draft."
             fi
           fi
+
+      - name: Confirm stale-main retry eligibility
+        if: failure() && steps.publish-profiles.outputs.stale_main == 'true'
+        run: echo "Main advanced before publication; a new dispatch must revalidate."

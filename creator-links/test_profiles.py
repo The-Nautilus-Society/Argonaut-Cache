@@ -7,7 +7,9 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from profiles import FORMAT, BOORUS, compact, encode, expand, merged, normalized, parse, profile, projection, require_registered, validate
+from profiles import (FORMAT, BOORUS, SOCIAL_TARGETS, booru_projection, compact, encode, expand,
+                      merged, normalized, parse, profile, projection, require_registered, validate,
+                      social_row, validate_full)
 from profile_proposal import proposal_path, verify_blob
 
 A = ["patreon", "1", "fanbox", "2"]
@@ -219,9 +221,70 @@ class Tests(unittest.TestCase):
                 self.assertNotEqual(run("--compact-feed", v2, "--site-ids", ids).returncode, 0)
             ids.write_text(json.dumps(numbered)[:-1] + ', "1": "service:z"}')
             self.assertNotEqual(run("--compact-feed", v2, "--site-ids", ids).returncode, 0)
-            for key in ("service:patreon", "booru:missing", "social:x", "service:bad service"):
+            for key in ("service:patreon", "booru:missing", "social:unknown", "service:bad service"):
                 ids.write_text(json.dumps(registry + [key]))
                 self.assertNotEqual(run("--compact-feed", v2, "--site-ids", ids).returncode, 0)
+
+    def test_v3_social_mappings_and_tombstones_survive_legacy_proposals(self):
+        base = normalized(doc([A], booru_queries=[Q], display_names=[D]))
+        x = ["patreon", "1", "social:x", "example"]
+        insta = ["patreon", "1", "social:instagram", "example"]
+        blocked = ["patreon", "1", "social:pixiv", "12345"]
+        full = validate_full({**base, "social_queries": sorted([x, insta]), "social_blacklist": [blocked]})
+        grouped = compact(full, version=3)
+        self.assertEqual(expand(grouped), full)
+        self.assertEqual(expand(compact(full, grouped["sites"])), base)
+        self.assertEqual(booru_projection(full), base)
+        self.assertEqual(merged(full, projection(base), base), full)
+        # Old v1/v2 submissions are additions, not deletions of social data.
+        self.assertEqual(merged(full, projection(base), expand(compact(base))), full)
+        incoming = validate_full({**normalized(doc()), "social_queries": [blocked], "social_blacklist": [x]})
+        result = merged(full, projection(base), incoming)
+        self.assertEqual(result["social_queries"], [insta])
+        self.assertEqual(result["social_blacklist"], sorted([x, blocked]))
+        self.assertEqual(merged(result, projection(base), full), result)
+        with self.assertRaisesRegex(ValueError, "social:instagram"):
+            require_registered(full, [key for key in grouped["sites"] if key != "social:instagram"])
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "proposal.json"
+            raw = encode(grouped)
+            file.write_bytes(raw)
+            path = f"creator-links/contributions/{hashlib.sha256(raw).hexdigest()}.json"
+            self.assertEqual(verify_blob(file, path), full)
+            self.assertEqual(parse(file, version=3), full)
+            # A v2 document may keep social keys in its registry, but cannot
+            # reference any of those targets in a query.
+            file.write_bytes(encode({**grouped, "version": 2}))
+            with self.assertRaises(ValueError):
+                parse(file)
+
+    def test_v3_site_specific_social_identifier_validation(self):
+        valid = {"social:x": "user_1", "social:bluesky": "artist.bsky.social",
+                 "social:instagram": "artist_1.name", "social:deviantart": "artist-1",
+                 "social:pixiv": "1234567890"}
+        self.assertEqual(set(valid), SOCIAL_TARGETS)
+        for target, value in valid.items():
+            row = ["patreon", "1", target, value]
+            self.assertEqual(list(social_row(row)), row)
+            base = normalized(doc())
+            full = validate_full({**base, "social_queries":[row], "social_blacklist":[]})
+            grouped = compact(full, version=3)
+            self.assertEqual(expand(grouped), full)
+            modified = {**grouped, "queries": [[*grouped["queries"][0][:2], value.upper(), grouped["queries"][0][3]]]}
+            if value != value.upper():
+                with self.assertRaises(ValueError):
+                    expand(modified)
+        bad = {
+            "social:x": ["@artist", "a-b", "a"*16],
+            "social:bluesky": ["artist", "https://artist.bsky.social", "user@bsky.social", "1.2.3.4", "example-.org", "a..b", "a.b-"],
+            "social:instagram": [".artist", "artist.", "a..b", "a-b", "x"*31],
+            "social:deviantart": ["-artist", "artist-", "a_b", "x"*21],
+            "social:pixiv": ["0", "001", "-1", "foo", "x"*21],
+        }
+        for target, values in bad.items():
+            for value in values + ["https://example.org/a", "a token=secret", "a@b.com/path", "a\n", "ø"]:
+                with self.subTest(target=target, value=value), self.assertRaises(ValueError):
+                    social_row(["patreon", "1", target, value])
 
     def test_grouped_v2_rejects_noncanonical_rows_targets_and_expansion(self):
         matching = Q[:2] + ["e621", Q[3]]

@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 
-from validate_contribution import MAX_FILE, archive_name, read_blob, require, sha
+from validate_contribution import MAX_FILE, MEDIA_KEYS, archive_name, read_blob, require, sha, valid_media_counts
 
 
 def candidate_manifest(manifest, plan, published_at):
@@ -19,8 +19,9 @@ def candidate_manifest(manifest, plan, published_at):
     site_pack.update(files=old_files + added, posts=plan["candidatePosts"], tags=plan["candidateTags"])
     require(sum(f["posts"] for f in site_pack["files"]) == site_pack["posts"],
             "validated plan and manifest disagree on post total")
-    # This contribution cannot know original media types from sanitized URLs,
-    # and cross-site MD5 counts are not the sum of per-site distinct counts.
+    # The validator counted the exact candidate records, including unknown
+    # media when the original extension was not retained. Cross-site MD5
+    # counts are not the sum of per-site distinct counts.
     counts = plan["candidateHashCounts"]
     require(set(counts) == {"uniqueFiles", "postsWithoutMd5"} and
             all(type(value) is int and value >= 0 for value in counts.values()) and
@@ -28,13 +29,18 @@ def candidate_manifest(manifest, plan, published_at):
             bool(counts["uniqueFiles"]) == (counts["postsWithoutMd5"] < site_pack["posts"]),
             "invalid validated MD5 counts")
     site_pack["hashCounts"] = counts.copy()
-    site_pack.pop("mediaCounts", None)
+    media = plan["candidateMediaCounts"]
+    require(valid_media_counts(media, site_pack["posts"]), "invalid validated media counts")
+    site_pack["mediaCounts"] = media.copy()
     aggregate, = [pack.copy() for pack in packs if pack["booru"] is None]
     aggregate.update(posts=sum(pack["posts"] for pack in named),
                      tags=sum(pack["tags"] for pack in named),
                      files=[f for pack in named for f in pack["files"]])
     aggregate.pop("hashCounts", None)
-    aggregate.pop("mediaCounts", None)
+    if all(valid_media_counts(pack.get("mediaCounts"), pack["posts"]) for pack in named):
+        aggregate["mediaCounts"] = {key: sum(pack["mediaCounts"][key] for pack in named) for key in MEDIA_KEYS}
+    else:
+        aggregate.pop("mediaCounts", None)
     return dict(manifest, exported=max(published_at, manifest["exported"] + 1),
                 packs=[aggregate, *named])
 

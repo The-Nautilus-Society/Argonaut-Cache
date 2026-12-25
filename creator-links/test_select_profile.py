@@ -21,3 +21,18 @@ class Selection(unittest.TestCase):
         for status in ["queued","in_progress","completed"]:
             self.assertIsNone(choose([[proposal()]], [{"workflow_runs":[{"status":status,"display_title":title}]}],1))
         self.assertEqual(choose([[proposal(number=84),proposal()]],[],1)["inputs"]["pull_request"],"83")
+
+    def test_stale_publication_requires_current_authorization_and_marker(self):
+        from stale_retry import MARKER, PUBLISH_STEPS
+        title="Creator profiles #83 @"+"b"*40+" (publish)"
+        attempt={"id":1,"display_title":title,"status":"completed","conclusion":"failure",
+                 "head_branch":"main","head_sha":"c"*40,"event":"workflow_dispatch","run_attempt":1}
+        jobs={"1":[{"conclusion":"failure","steps":[
+            {"name":PUBLISH_STEPS["Creator profiles"],"conclusion":"failure"},
+            {"name":MARKER,"conclusion":"success"}]}]}
+        runs=[{"workflow_runs":[attempt]}]
+        self.assertTrue(choose([[proposal(123)]],runs,1,{123},"d"*40,jobs)["inputs"]["publish"])
+        self.assertFalse(choose([[proposal(123)]],runs,1,set(),"d"*40,jobs)["inputs"]["publish"])
+        self.assertIsNone(choose([[proposal(123)]],runs,1,{123},"c"*40,jobs))
+        jobs["1"][0]["steps"][1]["conclusion"]="skipped"
+        self.assertIsNone(choose([[proposal(123)]],runs,1,{123},"d"*40,jobs))

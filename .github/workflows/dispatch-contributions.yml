@@ -18,6 +18,8 @@ on:
       - .github/workflows/dispatch-contributions.yml
       - .github/workflows/validate-contribution.yml
       - creator-links/select_profile_proposal.py
+      - scripts/select_cache_proposal.py
+      - creator-links/stale_retry.py
 
 # Run only trusted main code. The client needs no Actions write permission.
 permissions:
@@ -58,11 +60,14 @@ jobs:
           # Keep this one serialized dispatcher alive while a validator runs.
           deadline=$((SECONDS + 6900))
           submitted=""
+          previous_ids="[]"
           visible_by=0
           while (( SECONDS < deadline )); do
             gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/workflows/validate-contribution.yml/runs?event=workflow_dispatch&per_page=100" > "$RUNNER_TEMP/runs.json"
             if [[ -n "$submitted" ]]; then
-              if jq -e --arg title "$submitted" 'any(.[] .workflow_runs[]; .display_title == $title)' "$RUNNER_TEMP/runs.json" >/dev/null; then
+              if jq -e --arg title "$submitted" --argjson previous "$previous_ids" '
+                any(.[] .workflow_runs[]; .display_title == $title and (.id as $id | $previous | index($id) | not))
+              ' "$RUNNER_TEMP/runs.json" >/dev/null; then
                 submitted=""
               elif (( SECONDS >= visible_by )); then
                 echo "::warning::Dispatch not visible yet; refusing to repeat it. A later trigger can recheck."
@@ -88,9 +93,28 @@ jobs:
               fi
             done < "$RUNNER_TEMP/authors"
             jq -s . "$RUNNER_TEMP/permissions.ndjson" > "$RUNNER_TEMP/collaborators.json"
-            proposal=$(python3 creator-links/select_profile_proposal.py "$RUNNER_TEMP/pulls.json" "$RUNNER_TEMP/runs.json" "$REPO_ID" "$RUNNER_TEMP/collaborators.json")
+            base=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+            [[ "$base" =~ ^[0-9a-f]{40}$ ]]
+            # Query job evidence only for exact open published-head candidates, and
+            # never for active, successful, same-base or manually re-run attempts.
+            jq -r --slurpfile pulls "$RUNNER_TEMP/pulls.json" --arg base "$base" --argjson repo "$REPO_ID" '
+              [$pulls[0][][] | select(.state == "open" and .draft == true and .head.repo.id == $repo)
+                | .number as $n | .head.sha as $sha
+                | "Cache proposal #\($n) @\($sha) (publish)", "Creator profiles #\($n) @\($sha) (publish)"] as $titles
+              | .[].workflow_runs[] | select(.conclusion == "failure" and .run_attempt == 1 and .head_sha != $base)
+              | select(.display_title as $title | $titles | index($title)) | .id
+            ' "$RUNNER_TEMP/runs.json" | sort -u > "$RUNNER_TEMP/retry-ids"
+            : > "$RUNNER_TEMP/retry-jobs.ndjson"
+            while IFS= read -r id; do
+              [[ "$id" =~ ^[1-9][0-9]*$ ]] || continue
+              if jobs=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=all&per_page=100"); then
+                jq -c --arg id "$id" '{($id): [.[] .jobs[]]}' <<< "$jobs" >> "$RUNNER_TEMP/retry-jobs.ndjson"
+              fi
+            done < "$RUNNER_TEMP/retry-ids"
+            jq -s 'add // {}' "$RUNNER_TEMP/retry-jobs.ndjson" > "$RUNNER_TEMP/retry-jobs.json"
+            proposal=$(python3 creator-links/select_profile_proposal.py "$RUNNER_TEMP/pulls.json" "$RUNNER_TEMP/runs.json" "$REPO_ID" "$RUNNER_TEMP/collaborators.json" "$base" "$RUNNER_TEMP/retry-jobs.json")
             if [[ -z "$proposal" ]]; then
-              proposal=$(python3 scripts/select_cache_proposal.py "$RUNNER_TEMP/pulls.json" "$RUNNER_TEMP/runs.json" "$REPO_ID" "$RUNNER_TEMP/collaborators.json")
+              proposal=$(python3 scripts/select_cache_proposal.py "$RUNNER_TEMP/pulls.json" "$RUNNER_TEMP/runs.json" "$REPO_ID" "$RUNNER_TEMP/collaborators.json" "$base" "$RUNNER_TEMP/retry-jobs.json")
             fi
             if [[ -z "$proposal" ]]; then
               echo "No unattempted eligible draft."
@@ -98,6 +122,7 @@ jobs:
             fi
             printf '%s' "$proposal" | gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/validate-contribution.yml/dispatches" --input -
             submitted=$(jq -r '"\(if .inputs.site == "creator-profiles" then "Creator profiles" else "Cache proposal" end) #\(.inputs.pull_request) @\(.inputs.commit) (\(if .inputs.publish then "publish" else "validate" end))"' <<< "$proposal")
+            previous_ids=$(jq -c --arg title "$submitted" '[.[] .workflow_runs[] | select(.display_title == $title) | .id]' "$RUNNER_TEMP/runs.json")
             visible_by=$((SECONDS + 180))
             sleep 30
           done

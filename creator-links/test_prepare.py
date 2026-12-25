@@ -8,14 +8,14 @@ import subprocess
 import tempfile
 import unittest
 
-from profiles import compact, encode, normalized, projection, parse
+from profiles import booru_projection, compact, encode, normalized, projection, parse, validate_full
 from test_profiles import A, B, Q, D, doc
 
 
 @unittest.skipUnless(shutil.which("git") and shutil.which("jq") and shutil.which("bash"), "needs git, jq and bash")
 class PrepareTest(unittest.TestCase):
     def test_exact_head_is_data_only_and_changed_head_rejected(self):
-        for version in (1, 2):
+        for version in (1, 2, 3):
             with self.subTest(version=version):
                 self._check_proposal(version)
 
@@ -41,10 +41,16 @@ class PrepareTest(unittest.TestCase):
                 shutil.copy(scripts / name, cache / name)
             current = normalized(doc([A], booru_queries=[Q], display_names=[D]))
             (cache / "creator_profiles.json").write_bytes(encode(current))
-            registry = compact(current)["sites"] + ["service:historic", "service:gumroad"]
+            social_current = ["patreon", "1", "social:x", "example"]
+            social_tombstone = ["patreon", "1", "social:pixiv", "12345"]
+            social_new = ["fanbox", "2", "social:instagram", "artist_1"]
+            full = validate_full({**current, "social_queries": [social_current], "social_blacklist": [social_tombstone]})
+            registry = compact(current)["sites"] + ["service:historic", "social:x", "social:pixiv",
+                                                    "social:instagram", "service:gumroad"]
             # A maintainer appended Gumroad to the independent registry but
             # the existing compact feed still embeds an older ID prefix.
             (cache / "creator_profiles_v2.json").write_bytes(encode(compact(current, registry[:-1], include_known=False)))
+            (cache / "creator_profiles_v3.json").write_bytes(encode(compact(full, registry[:-1], include_known=False, version=3)))
             (cache / "site_ids.json").write_text(json.dumps(registry, indent=2) + "\n")
             (cache / "linked_accounts.json").write_bytes(encode(projection(current)))
             git("add", ".")
@@ -54,6 +60,10 @@ class PrepareTest(unittest.TestCase):
             proposal = normalized(doc([B], [A], display_names=[changed_name]))
             if version == 2:
                 proposal = compact(proposal, ["service:not_registered", "service:gumroad"])
+            elif version == 3:
+                proposal = validate_full({**proposal, "social_queries": sorted([social_new, social_tombstone]),
+                                          "social_blacklist": [social_current]})
+                proposal = compact(proposal, ["service:not_registered", "service:gumroad"], version=3)
             raw = encode(proposal)
             digest = hashlib.sha256(raw).hexdigest()
             branch = f"creator-links/contribution-{digest}"
@@ -87,6 +97,11 @@ class PrepareTest(unittest.TestCase):
             published = parse(runner / "creator-profile-published.json")
             self.assertEqual(published, normalized(doc([B], [A], [Q], display_names=[D])))
             self.assertEqual(parse(runner / "creator-profile-v2.json", version=2), published)
+            published_v3 = parse(runner / "creator-profile-v3.json", version=3)
+            self.assertEqual(booru_projection(published_v3), published)
+            self.assertEqual(published_v3["social_queries"], [social_new] if version == 3 else [social_current])
+            self.assertEqual(published_v3["social_blacklist"], sorted([social_tombstone, social_current]) if version == 3 else [social_tombstone])
+            self.assertEqual(json.loads((runner / "creator-profile-v3.json").read_text())["sites"], registry)
             self.assertEqual(json.loads((runner / "creator-profile-v2.json").read_text())["sites"],
                              registry)
             self.assertEqual(json.loads((local / "creator-links/site_ids.json").read_text()), registry)

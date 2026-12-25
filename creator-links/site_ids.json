@@ -29,5 +29,10 @@
   "28": "service:gumroad",
   "29": "service:onlyfans",
   "30": "service:patreon",
-  "31": "service:subscribestar"
+  "31": "service:subscribestar",
+  "32": "social:x",
+  "33": "social:bluesky",
+  "34": "social:instagram",
+  "35": "social:deviantart",
+  "36": "social:pixiv"
 }

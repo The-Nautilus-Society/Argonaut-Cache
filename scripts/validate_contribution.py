@@ -141,8 +141,67 @@ def public_pattern(value):
             "URL pattern must have a public hostname")
 
 
-def parse_archive(site, data, strict, *, on_md5=None, published_sha=None):
-    """Parse one shard; optionally collect decoded MD5 bytes or None for each valid row."""
+MEDIA_KEYS = ("images", "videos", "gifs", "unknown")
+# Mirror the client's original URL extension classifier. Do not infer from
+# dimensions, post tags, URL queries, thumbnails, or unrecognized extensions.
+IMAGE_EXTENSIONS = {"jpg", "jpeg", "jfif", "png", "webp", "avif", "bmp"}
+VIDEO_EXTENSIONS = {"mp4", "m4v", "webm", "mov", "mkv"}
+
+
+def media_counts():
+    return dict.fromkeys(MEDIA_KEYS, 0)
+
+
+def valid_media_counts(counts, posts):
+    return (isinstance(counts, dict) and counts.keys() == set(MEDIA_KEYS)
+            and all(type(n) is int and n >= 0 for n in counts.values())
+            and sum(counts.values()) == posts)
+
+
+def classify_extension(ext):
+    ext = ext.lower()
+    if ext in IMAGE_EXTENSIONS:
+        return "images"
+    if ext in VIDEO_EXTENSIONS:
+        return "videos"
+    if ext == "gif":
+        return "gifs"
+    return "unknown"
+
+
+def classify_pattern(pattern):
+    # Pattern suffixes are the original filename extension retained by V2.
+    # Historical malformed patterns are unclassifiable, not guessed.
+    try:
+        public_pattern(pattern)
+        return classify_extension(pattern["suffix"][1:])
+    except (KeyError, TypeError, ValueError):
+        return "unknown"
+
+
+def classify_media(url, md5, patterns):
+    if url.startswith(b"@"):
+        if HASH.fullmatch(md5) and UNSIGNED.fullmatch(url[1:]):
+            index = int(url[1:])
+            if index < len(patterns):
+                return patterns[index]
+        return "unknown"
+    # Some historical V2 archives retain literal original URLs. Read only the
+    # extension from their path; never fetch, resolve, log, or expose the URL.
+    if url:
+        try:
+            parts = urlsplit(url.decode("utf-8"))
+            if parts.scheme in ("http", "https") and parts.hostname and not parts.username and not parts.password:
+                _, sep, ext = parts.path.rsplit("/", 1)[-1].rpartition(".")
+                if sep:
+                    return classify_extension(ext)
+        except (UnicodeError, ValueError):
+            pass
+    return "unknown"
+
+
+def parse_archive(site, data, strict, *, on_md5=None, on_media=None, published_sha=None):
+    """Parse one shard; collect MD5 bytes and/or known original-extension classes."""
     if not strict and site == "tbib" and published_sha == LEGACY_TBIB_SHA:
         require(sha(data) == published_sha, "legacy published archive checksum mismatch")
         pack = entries(data, posts_limit=LEGACY_TBIB_POSTS_SIZE)
@@ -164,6 +223,7 @@ def parse_archive(site, data, strict, *, on_md5=None, published_sha=None):
             public_pattern(v)
         tags.decode("utf-8", errors="strict")
         require(not any(ch in tags for ch in (b"\r", b"\t", b"\0")), "invalid tag dictionary")
+    media_patterns = [classify_pattern(p) for p in urls] if on_media is not None and isinstance(urls, list) else []
     digest = hashlib.sha256()
     for name in ENTRIES:
         v = pack[name]
@@ -193,6 +253,8 @@ def parse_archive(site, data, strict, *, on_md5=None, published_sha=None):
         require(len(ids) <= MAX_SHARD_ROWS, "archive has too many rows")
         if on_md5 is not None:
             on_md5(bytes.fromhex(md5.decode("ascii")) if HASH.fullmatch(md5) else None)
+        if on_media is not None:
+            on_media(classify_media(url, md5, media_patterns))
     require(ids, "empty archive")
     return ids, digest.hexdigest(), count
 
@@ -274,6 +336,10 @@ def verify_indexed(base, head, site, read, conn):
     # MD5 uniqueness is also disk-backed; flush after each bounded shard.
     hashes = set()
     posts_without_md5 = 0
+    media = media_counts()
+
+    def collect_media(kind):
+        media[kind] += 1
 
     def collect_md5(md5):
         nonlocal posts_without_md5
@@ -293,6 +359,7 @@ def verify_indexed(base, head, site, read, conn):
                 and len(payload) == info["bytes"], "published archive does not match manifest")
         ids, content, tags = parse_archive(
             site, payload, strict=False, on_md5=None if name in drops else collect_md5,
+            on_media=None if name in drops else collect_media,
             published_sha=info["sha256"],
         )
         if name not in drops:
@@ -312,7 +379,7 @@ def verify_indexed(base, head, site, read, conn):
         data = read(head, root + name, MAX_FILE)
         digest = sha(data)
         require(digest == archive_name(site, name), "proposal archive digest mismatch")
-        ids, content, tags = parse_archive(site, data, strict=True, on_md5=collect_md5)
+        ids, content, tags = parse_archive(site, data, strict=True, on_md5=collect_md5, on_media=collect_media)
         site_tags += tags
         record_proposed_ids(conn, ids)
         candidate_posts += len(ids)
@@ -323,9 +390,11 @@ def verify_indexed(base, head, site, read, conn):
     (missing,) = conn.execute("SELECT COUNT(*) FROM posts WHERE retained=0").fetchone()
     require(missing == 0, f"proposal loses {missing} published post IDs")
     (unique,) = conn.execute("SELECT COUNT(*) FROM hashes").fetchone()
+    require(valid_media_counts(media, candidate_posts), "invalid candidate media count")
     return {"site": site, "baseManifestSha256": sha(manifest_bytes),
             "basePosts": before, "candidatePosts": candidate_posts, "candidateTags": site_tags,
             "candidateHashCounts": {"uniqueFiles": unique, "postsWithoutMd5": posts_without_md5},
+            "candidateMediaCounts": media,
             "replace": sorted(drops), "archives": files}
 
 

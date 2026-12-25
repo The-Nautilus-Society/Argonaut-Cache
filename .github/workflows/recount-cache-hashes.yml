@@ -8,7 +8,7 @@ on:
         default: false
         required: false
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 * * * *"
 
 permissions:
   contents: read
@@ -18,6 +18,9 @@ jobs:
     if: github.repository == 'The-Nautilus-Society/Argonaut-Cache' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    concurrency:
+      group: cache-feed-recount
+      cancel-in-progress: false
     outputs:
       plan: ${{ steps.scan.outputs.plan }}
     steps:
@@ -81,7 +84,7 @@ jobs:
         with:
           client-id: ${{ vars.CACHE_PUBLISHER_CLIENT_ID }}
           permission-contents: write
-      - name: Publish just the verified hash counts
+      - name: Publish just the verified hash and media counts
         env:
           RECOUNT_PLAN: ${{ needs.recount.outputs.plan }}
           WRITE_TOKEN: ${{ steps.publisher-token.outputs.token }}
@@ -97,10 +100,10 @@ jobs:
           [[ "$(git diff --cached --name-only)" == "$manifest" ]]
           git -c user.name='github-actions[bot]' \
             -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -m 'Recount published Booru cache hash statistics (#3)'
+            commit -m 'Recount published Booru cache metadata statistics (#3)'
           auth=$(printf 'x-access-token:%s' "$WRITE_TOKEN" | base64 -w0)
           echo "::add-mask::$auth"
           remote=$(git -c "http.extraheader=AUTHORIZATION: basic $auth" ls-remote origin refs/heads/main | cut -f1)
           [[ "$remote" == "$GITHUB_SHA" && "$(git rev-parse HEAD^)" == "$GITHUB_SHA" ]]
           git -c "http.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/main
-          echo 'Published verified per-site and globally deduplicated hash counts without archive changes.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Published verified per-site and globally deduplicated hash counts and media classes without archive changes.' >> "$GITHUB_STEP_SUMMARY"
