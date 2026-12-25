@@ -1,13 +1,13 @@
 {
   "format": "stashddl-booru-cache",
   "version": 2,
-  "exported": 1798236282,
+  "exported": 1798236750,
   "packs": [
     {
       "booru": null,
       "label": "Every booru",
-      "posts": 26889379,
-      "tags": 11568136,
+      "posts": 26890026,
+      "tags": 11568179,
       "files": [
         {
           "file": "v2-atfbooru-4ee7bee0c9d62805396fdb2c929f15d5dc4349d8e3428662f5bcb595dcdafb08.7z",
@@ -1319,11 +1319,11 @@
           "content": "c0d7e900c83f3bf4f3aaf9f56573d4c8e98884f933f2fc6efffdfa4fcb8be417"
         },
         {
-          "file": "v2-sankaku-2b1c588ad5be0412364cf9512173041a24ae1599df3685a6781c07c21a6abe13.7z",
-          "bytes": 3385798,
-          "sha256": "2b1c588ad5be0412364cf9512173041a24ae1599df3685a6781c07c21a6abe13",
-          "posts": 116156,
-          "content": "320068b0406cd752e1b96a18b3d28fb1f802f9ac25d04230a2fcb1969fab2690"
+          "file": "v2-sankaku-ddc97ab9c4058420865bb8b7105d521e121e7a5011db9637461b56f6f3b58ba2.7z",
+          "bytes": 3405751,
+          "sha256": "ddc97ab9c4058420865bb8b7105d521e121e7a5011db9637461b56f6f3b58ba2",
+          "posts": 116803,
+          "content": "21dfdd954efa31713f7d5e4939c4e07084404256afcd8860a0441c6d702b1fb8"
         },
         {
           "file": "v2-tbib-d81f128a0c9e615cfaeefae251d7c43c2ecd4785d28a3603fec27dc6ae4f6d3b.7z",
@@ -6056,15 +6056,15 @@
     {
       "booru": "sankaku",
       "label": "Sankaku Channel",
-      "posts": 116156,
-      "tags": 21143,
+      "posts": 116803,
+      "tags": 21186,
       "files": [
         {
-          "file": "v2-sankaku-2b1c588ad5be0412364cf9512173041a24ae1599df3685a6781c07c21a6abe13.7z",
-          "bytes": 3385798,
-          "sha256": "2b1c588ad5be0412364cf9512173041a24ae1599df3685a6781c07c21a6abe13",
-          "posts": 116156,
-          "content": "320068b0406cd752e1b96a18b3d28fb1f802f9ac25d04230a2fcb1969fab2690"
+          "file": "v2-sankaku-ddc97ab9c4058420865bb8b7105d521e121e7a5011db9637461b56f6f3b58ba2.7z",
+          "bytes": 3405751,
+          "sha256": "ddc97ab9c4058420865bb8b7105d521e121e7a5011db9637461b56f6f3b58ba2",
+          "posts": 116803,
+          "content": "21dfdd954efa31713f7d5e4939c4e07084404256afcd8860a0441c6d702b1fb8"
         }
       ],
       "fill": [
@@ -6280,8 +6280,14 @@
         ]
       ],
       "hashCounts": {
-        "uniqueFiles": 116155,
+        "uniqueFiles": 116802,
         "postsWithoutMd5": 0
+      },
+      "mediaCounts": {
+        "images": 0,
+        "videos": 0,
+        "gifs": 0,
+        "unknown": 116803
       }
     },
     {
