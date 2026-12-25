@@ -1,13 +1,13 @@
 {
   "format": "stashddl-booru-cache",
   "version": 2,
-  "exported": 1798237277,
+  "exported": 1798237755,
   "packs": [
     {
       "booru": null,
       "label": "Every booru",
-      "posts": 27444827,
-      "tags": 11745631,
+      "posts": 27444870,
+      "tags": 11745655,
       "files": [
         {
           "file": "v2-atfbooru-4ee7bee0c9d62805396fdb2c929f15d5dc4349d8e3428662f5bcb595dcdafb08.7z",
@@ -955,11 +955,11 @@
           "content": "a148abe0ce4b7058423ac2e9abcc2f29807779b76c095695d4b0fd5f73b54c04"
         },
         {
-          "file": "v2-rule34hentai-470ef3a147b316260877e1c40679140804207341d96da6706ffea9c1a068f870.7z",
-          "bytes": 261257,
-          "sha256": "470ef3a147b316260877e1c40679140804207341d96da6706ffea9c1a068f870",
-          "posts": 10134,
-          "content": "2594c4ef658261425201556124bff63f3c37c0980ce4983a2da7fbc946e74d4e"
+          "file": "v2-rule34hentai-e4303bc2304ada04a609fd85a11ba4d635ca743ca3aa221b048faf1bc7ae636c.7z",
+          "bytes": 262637,
+          "sha256": "e4303bc2304ada04a609fd85a11ba4d635ca743ca3aa221b048faf1bc7ae636c",
+          "posts": 10177,
+          "content": "70e05668c7a365835aca7535e73bdc49c92c0bcbdbed639477466686542f1f1a"
         },
         {
           "file": "v2-rule34us-2622a13206e8ecdbf9345121115fcd5906adef24c57af9cee421e7c334142521.7z",
@@ -4589,8 +4589,8 @@
     {
       "booru": "rule34hentai",
       "label": "Rule34Hentai",
-      "posts": 13578,
-      "tags": 4577,
+      "posts": 13621,
+      "tags": 4601,
       "files": [
         {
           "file": "v2-rule34hentai-12f8a1c110c45553eeadcff7ad1c0d23782897353d1b6e12c98c29a079836c99.7z",
@@ -4600,11 +4600,11 @@
           "content": "a148abe0ce4b7058423ac2e9abcc2f29807779b76c095695d4b0fd5f73b54c04"
         },
         {
-          "file": "v2-rule34hentai-470ef3a147b316260877e1c40679140804207341d96da6706ffea9c1a068f870.7z",
-          "bytes": 261257,
-          "sha256": "470ef3a147b316260877e1c40679140804207341d96da6706ffea9c1a068f870",
-          "posts": 10134,
-          "content": "2594c4ef658261425201556124bff63f3c37c0980ce4983a2da7fbc946e74d4e"
+          "file": "v2-rule34hentai-e4303bc2304ada04a609fd85a11ba4d635ca743ca3aa221b048faf1bc7ae636c.7z",
+          "bytes": 262637,
+          "sha256": "e4303bc2304ada04a609fd85a11ba4d635ca743ca3aa221b048faf1bc7ae636c",
+          "posts": 10177,
+          "content": "70e05668c7a365835aca7535e73bdc49c92c0bcbdbed639477466686542f1f1a"
         }
       ],
       "fill": [
@@ -4874,8 +4874,14 @@
         ]
       ],
       "hashCounts": {
-        "uniqueFiles": 13578,
+        "uniqueFiles": 13621,
         "postsWithoutMd5": 0
+      },
+      "mediaCounts": {
+        "images": 0,
+        "videos": 0,
+        "gifs": 0,
+        "unknown": 13621
       }
     },
     {
