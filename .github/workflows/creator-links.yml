@@ -1,0 +1,22 @@
+name: Creator link cache validation
+on:
+  pull_request:
+    paths:
+      - creator-links/**
+      - .github/workflows/creator-links.yml
+  push:
+    paths:
+      - creator-links/**
+      - .github/workflows/creator-links.yml
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: creator-links
+          persist-credentials: false
+      - run: python3 creator-links/validate.py creator-links/linked_accounts.json
+      - run: python3 -m unittest discover -s creator-links -p test_validate.py
