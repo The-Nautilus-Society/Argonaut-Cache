@@ -1,0 +1,15 @@
+{
+  "baseManifestSha256": "c600fa9b90db10ed47ec8e7f18f06e5a7dbe29cab7450def59b4253e3fa931aa",
+  "baseSiteSha256": "2fa7946392311bca0d2007fcdbd6add07ecaf0315e631bcf8f2e57d46b9e01f4",
+  "site": "gelbooru",
+  "replace": [
+    "v2-gelbooru-4b069e0b381fbbf76c4e0480ec4fd508f6eff23c422652faca015c1fd17ab146.7z",
+    "v2-gelbooru-ce14dcbdba59b2a17bd963b0f99d690af51e36d35daf694cb7fd6bce70f1f4bc.7z",
+    "v2-gelbooru-e95b5b53b5f39658369dcd5897b848fe62ce08cf8b98e14299eb8fa34961a248.7z"
+  ],
+  "archives": [
+    "v2-gelbooru-2b0fef1a26ba754debf0f3a2a2244b82b42f817f50764e3108e77a85f24b237e.7z",
+    "v2-gelbooru-61f4e51deef27e33f1930aa54d70dcfbe706fdf7cc9436de91f8af28e0464b09.7z",
+    "v2-gelbooru-e16a706d9d1c9539de5dcb48999c1796d0a5e277d5ca742aa40fc6bceedc3e19.7z"
+  ]
+}
