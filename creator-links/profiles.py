@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate/merge public creator profiles, with the link-only v1 projection."""
+"""Validate/merge creator profiles in expanded v1 and grouped v2 formats."""
 
 import argparse
 import json
@@ -19,6 +19,12 @@ yandere konachan tbib xbooru sakugabooru rule34hentai paheal rule34us rule34xyz
 sankaku idolcomplex
 """.split())
 FIELDS = ("links", "blacklist", "booru_queries", "booru_blacklist", "display_names")
+QUERY_FIELDS = (("booru_queries", "queries"), ("booru_blacklist", "query_blacklist"))
+V2_FIELDS = ("sites", "links", "blacklist", "queries", "query_blacklist", "display_names")
+# A typed target namespace allows future validated targets without guessing
+# identities. Only the existing built-in Booru IDs are accepted today.
+TARGET_BOORUS = {f"booru:{key}": key for key in BOORUS}
+MAX_SITES = 4096
 SECRET_MARKERS = (
     "://", "www.", "api_key=", "apikey=", "access_token=", "token=",
     "password=", "authorization=",
@@ -118,12 +124,151 @@ def validate(doc):
     return doc
 
 
-def parse(path):
+def referenced_sites(doc):
+    site_keys = set()
+    for field in ("links", "blacklist"):
+        for service, _, other_service, _ in doc[field]:
+            site_keys.update((f"service:{service}", f"service:{other_service}"))
+    for expanded_field, _ in QUERY_FIELDS:
+        for service, _, booru, _ in doc[expanded_field]:
+            site_keys.update((f"service:{service}", f"booru:{booru}"))
+    for service, _, mode, value in doc["display_names"]:
+        site_keys.add(f"service:{service}")
+        if mode == "account":
+            site_keys.add(f"service:{value.split(':', 1)[0]}")
+    return site_keys
+
+
+def valid_site_key(key):
+    return (isinstance(key, str) and
+            (key in TARGET_BOORUS or key.startswith("service:") and valid_key(key[8:], "1")))
+
+
+def validate_registry(sites):
+    if (not isinstance(sites, list) or len(sites) > MAX_SITES
+            or any(not valid_site_key(key) for key in sites) or len(sites) != len(set(sites))):
+        raise ValueError("Invalid or duplicate site registry key")
+    return sites
+
+
+def require_registered(doc, registry):
+    missing = referenced_sites(doc).difference(registry)
+    if missing:
+        raise ValueError("Unregistered creator-profile site keys (maintainer must register first): " + ", ".join(sorted(missing)))
+
+
+def compact(doc, registry=(), include_known=True):
+    """Project canonical v1 using stable 1-based IDs in a chosen registry."""
+    site_keys = referenced_sites(doc)
+    if include_known:
+        site_keys.update(TARGET_BOORUS)
+    sites = list(registry) + sorted(site_keys.difference(registry))
+    if len(sites) > MAX_SITES:
+        raise ValueError("Creator profile site registry exceeds the allowed size")
+    ids = {key: i for i, key in enumerate(sites, 1)}
+
+    def service_id(service):
+        return ids[f"service:{service}"]
+
+    out = {"format": FORMAT, "version": 2, "sites": sites}
+    for field in ("links", "blacklist"):
+        out[field] = [[service_id(s1), i1, service_id(s2), i2] for s1, i1, s2, i2 in doc[field]]
+    for expanded_field, compact_field in QUERY_FIELDS:
+        groups = {}
+        for service, creator_id, booru, query in doc[expanded_field]:
+            groups.setdefault((service, creator_id, query), set()).add(ids[f"booru:{booru}"])
+        out[compact_field] = [[service_id(service), creator_id, query, sorted(targets)]
+                              for (service, creator_id, query), targets in sorted(groups.items())]
+    names = []
+    for service, creator_id, mode, value in doc["display_names"]:
+        if mode == "account":
+            target_service, target_id = value.split(":", 1)
+            value = [service_id(target_service), target_id]
+        names.append([service_id(service), creator_id, mode, value])
+    out["display_names"] = names
+    return out
+
+
+def expand(doc):
+    """Strictly validate the grouped document before returning expanded v1."""
+    if (set(doc) != {"format", "version", *V2_FIELDS} or doc["format"] != FORMAT
+            or type(doc["version"]) is not int or doc["version"] != 2
+            or any(not isinstance(doc[field], list) for field in V2_FIELDS)):
+        raise ValueError("Unsupported grouped creator profiles format")
+    sites = validate_registry(doc["sites"])
+
+    def site_key(index, prefix):
+        if type(index) is not int or not 1 <= index <= len(sites) or not sites[index-1].startswith(prefix):
+            raise ValueError("Invalid site ID or wrong site namespace")
+        return sites[index-1][len(prefix):]
+
+    def four_fields(row):
+        if not isinstance(row, list) or len(row) != 4:
+            raise ValueError("Expected a four-field grouped row")
+        return row
+
+    out = {"format": FORMAT, "version": 1}
+    for field in ("links", "blacklist"):
+        out[field] = []
+        for row in doc[field]:
+            s1, i1, s2, i2 = four_fields(row)
+            out[field].append([site_key(s1, "service:"), i1, site_key(s2, "service:"), i2])
+    count = sum(len(doc[field]) for field in ("links", "blacklist", "display_names"))
+    for expanded_field, compact_field in QUERY_FIELDS:
+        rows = []
+        for group in doc[compact_field]:
+            service, creator_id, query, targets = four_fields(group)
+            if not isinstance(targets, list) or not 0 < len(targets) <= len(TARGET_BOORUS):
+                raise ValueError("Invalid, empty or oversized grouped query targets")
+            count += len(targets)
+            if count > MAX_EDGES:
+                raise ValueError("Expanded creator profile map is too large")
+            for target in targets:
+                rows.append(list(booru_row([site_key(service, "service:"), creator_id,
+                                            site_key(target, "booru:"), query])))
+        out[expanded_field] = sorted(rows)
+    names = []
+    for row in doc["display_names"]:
+        service, creator_id, mode, value = four_fields(row)
+        if mode == "account":
+            if not isinstance(value, list) or len(value) != 2 or not isinstance(value[1], str):
+                raise ValueError("Invalid grouped display-name account reference")
+            value = site_key(value[0], "service:") + ":" + value[1]
+        names.append([site_key(service, "service:"), creator_id, mode, value])
+    out["display_names"] = names
+    expanded = validate(out)
+    # Reject unsorted, duplicate, split or unnormalized groups/targets.
+    # The dictionary is local to this document; valid unused registered
+    # keys are allowed, but never imported into the published dictionary.
+    if compact(expanded, sites, include_known=False) != doc:
+        raise ValueError("Grouped creator profiles must have canonical, sorted rows")
+    return expanded
+
+
+def read_json(path):
     with path.open("rb") as f:
         raw = f.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ValueError("Oversized creator profile file")
-    return validate(json.loads(raw, object_pairs_hook=unique_object))
+    return json.loads(raw, object_pairs_hook=unique_object)
+
+
+def read_document(path):
+    doc = read_json(path)
+    if not isinstance(doc, dict):
+        raise ValueError("Unsupported creator profiles format")
+    return doc
+
+
+def parse(path, version=None):
+    doc = read_document(path)
+    if version is not None and doc.get("version") != version:
+        raise ValueError("Unexpected creator profiles format or version")
+    if doc.get("version") == 2:
+        expanded = expand(doc)
+        encode(expanded)  # The legacy public feed must fit its existing limit too.
+        return expanded
+    return validate(doc)
 
 
 def encode(doc):
@@ -152,22 +297,58 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("snapshot", type=Path)
     cli.add_argument("--legacy", type=Path, help="Current link-only feed")
+    cli.add_argument("--compact-feed", type=Path, help="Current published v2 feed; verify exact parity with v1")
+    cli.add_argument("--site-ids", type=Path, help="Authoritative maintainer-edited site registry")
+    cli.add_argument("--previous-site-ids", type=Path, help="Previous authoritative registry; verify IDs are append-only")
     cli.add_argument("--merge", type=Path, metavar="REVIEWED_JSON")
     cli.add_argument("--output", type=Path, help="Merged full profiles output")
     cli.add_argument("--legacy-output", type=Path, help="Compatible link-only output")
+    cli.add_argument("--compact-output", type=Path, help="Grouped v2 output (with or without merge)")
     cli.add_argument("--prefer-proposal-names", action="store_true",
                      help="Explicit reviewed choice: overwrite existing names for keys in this proposal")
     cli.add_argument("--reject-name-conflicts", action="store_true")
     args = cli.parse_args()
-    current = parse(args.snapshot)
+    current = parse(args.snapshot, version=1 if args.compact_feed else None)
+    if args.compact_feed and not args.site_ids:
+        cli.error("--compact-feed requires --site-ids")
+    registry = validate_registry(read_json(args.site_ids)) if args.site_ids else []
+    if args.compact_feed:
+        published = read_document(args.compact_feed)
+        if expand(published) != current:
+            raise ValueError("Published creator profile v1 and v2 feeds differ")
+        embedded = published["sites"]
+        if registry[:len(embedded)] != embedded:
+            raise ValueError("Published compact site IDs must match the authoritative registry prefix")
+    if args.site_ids:
+        require_registered(current, registry)
+    if args.previous_site_ids:
+        if not args.site_ids:
+            cli.error("--previous-site-ids requires --site-ids")
+        previous = validate_registry(read_json(args.previous_site_ids))
+        if registry[:len(previous)] != previous:
+            raise ValueError("Published site registry must preserve all previous IDs in order")
     if args.merge:
         if not args.legacy or not args.output or not args.legacy_output:
             cli.error("merge requires --legacy, --output and --legacy-output")
-        current = merged(current, parse_legacy(args.legacy), parse(args.merge), args.prefer_proposal_names, args.reject_name_conflicts)
-        # Encode/validate both before any write; a publication commit swaps both.
+        proposal = parse(args.merge)
+        legacy = parse_legacy(args.legacy)
+        if args.site_ids:
+            # Reject unregistered references before merging, even when a
+            # tombstone might suppress the same input. Proposal-only unused
+            # registry entries never enter the shared registry.
+            require_registered(proposal, registry)
+            require_registered(profile(legacy), registry)
+        current = merged(current, legacy, proposal, args.prefer_proposal_names, args.reject_name_conflicts)
+        # Encode all compatible outputs before any write; one publication commit
+        # swaps the complete set, never a partially generated feed.
         full_bytes, legacy_bytes = encode(current), encode(projection(current))
+        if args.site_ids:
+            require_registered(current, registry)
+        compact_bytes = encode(compact(current, registry, include_known=not args.site_ids)) if args.compact_output else None
         args.output.write_bytes(full_bytes)
         args.legacy_output.write_bytes(legacy_bytes)
+        if args.compact_output:
+            args.compact_output.write_bytes(compact_bytes)
     elif args.output or args.legacy_output or args.prefer_proposal_names or args.reject_name_conflicts:
         cli.error("output/name options require --merge")
     elif args.legacy:
@@ -175,6 +356,10 @@ def main():
         validate_legacy(legacy)
         if projection(current) != legacy:
             print("Warning: published legacy and profile links differ; the next reviewed profile publication will reconcile their union, including all tombstones.", file=sys.stderr)
+    if args.compact_output and not args.merge:
+        if args.site_ids:
+            require_registered(current, registry)
+        args.compact_output.write_bytes(encode(compact(current, registry, include_known=not args.site_ids)))
     print("Validated creator profiles: " + ", ".join(f"{field}={len(current[field]):,}" for field in FIELDS))
 
 

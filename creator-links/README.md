@@ -1,11 +1,18 @@
 # Shared creator account profiles
 
-The two public feed paths are:
-- `creator_profiles.json`: combined creator-profile snapshot (new client);
+The three public feed paths are:
+- `creator_profiles_v2.json`: compact creator-profile snapshot;
+- `creator_profiles.json`: compatible expanded v1 creator-profile snapshot;
 - `linked_accounts.json`: the original link-only snapshot (older clients).
 
-Both are separate from the Booru post cache, and both are replaced by one
-trusted publication commit after reviewing creator-profile contributions.
+The separate `site_ids.json` file is the authoritative append-only
+registry of typed site keys. Its 1-based array position is each stable ID.
+
+These are separate from the Booru post cache. All three profile feeds are
+replaced by one trusted publication commit after reviewing contributions;
+the registry is only edited separately by a maintainer.
+The v1 and v2 profile files contain identical logical data and are validated
+against each other; older clients continue to work without a change.
 The initial profile snapshot is lifted from the existing public link map:
 no new names or queries are guessed. No follows, download history,
 credentials, account secrets, local folders, or check history are included.
@@ -35,6 +42,51 @@ back to the creator anchor. Older prototype profile exports with no
 display_names array are read as empty. The old v1 link-only format remains
 `format: "argonaut-creator-links"`, `version: 1`, `links`, `blacklist`.
 
+## Creator-profile format 2
+
+The compact object keeps `format: "argonaut-creator-profiles"` and uses
+`version: 2`. A unique, append-only `sites` registry contains typed
+site keys (for example, `booru:danbooru` or `service:patreon`). Its numeric
+IDs are **1-based indices**. The authoritative `site_ids.json` registry keeps all
+assigned IDs permanently in order; new IDs are appended by maintainers.
+Each compact snapshot embeds a matching prefix of this authoritative
+registry, which may lag behind a registry-only update until the next
+publication. Clients can fetch the small registry independently.
+The initial registry contains every supported built-in Booru and the
+services referenced by the existing v1 feed. Always decode a contribution
+against its own registry: proposal IDs are not trusted as globally
+assigned numbers. Creator IDs remain strings.
+
+| Field | Row |
+| --- | --- |
+| links, blacklist | `[service_id, creator_id, other_service_id, other_creator_id]` |
+| queries, query_blacklist | `[service_id, creator_id, exact_query, [target_site_id, ...]]` |
+| display_names | `[service_id, creator_id, mode, value]` (text value is a string; account value is `[service_id, creator_id]`) |
+
+For example, this compact document maps the exact same query to two Boorus:
+
+```json
+{"format":"argonaut-creator-profiles","version":2,"sites":["booru:danbooru","booru:gelbooru","service:patreon"],"links":[],"blacklist":[],"queries":[[3,"123","example_artist",[1,2]]],"query_blacklist":[],"display_names":[]}
+```
+
+Query groups are sorted and unique by (decoded service key, creator ID,
+normalized query); each target ID array is nonempty, numerically sorted
+and unique. Other rows retain v1 ordering by decoded site keys. A creator's query
+is written once per exact string, not once per Booru. Each target still
+represents a separate mapping, so counts and tombstones apply to individual
+targets: blocking Danbooru leaves Gelbooru's matching query intact.
+Other valid service identifiers retain their existing semantics; only
+`booru:<built-in key>` targets are accepted today. Future target namespaces
+will need their own validated schemas and client support. Unknown targets,
+duplicate or invalid site keys, invalid site IDs and wrong namespaces are
+rejected (up to 4,096 registered keys). Registered but unused keys can
+remain for stable IDs. The validator expands v2 to v1 before applying
+existing canonical merging and limits, so grouping cannot bypass any
+limits or blacklist. In both v1 and v2 contributions, any referenced
+site without a current published ID is rejected; a contributor cannot
+register a new site or reserve an ID, even if that key is included in their
+own local dictionary. Unused proposal keys do not affect publication.
+
 ## Contribution from the client
 
 1. Synchronize the latest public snapshots before sharing. Review the
@@ -43,7 +95,7 @@ display_names array are read as empty. The old v1 link-only format remains
 2. The action opens a draft PR, on a branch
    `creator-links/contribution-<64 lowercase sha256>`, adding exactly
    `creator-links/contributions/<same sha256>.json`. The hash is of the exact
-   uploaded JSON bytes. It cannot modify the published snapshots or code.
+   uploaded JSON bytes (either canonical v1 or v2). It cannot modify the published snapshots or code.
 3. The existing trusted main cache dispatcher notices drafts on its five-minute schedule
    or on a client notification, without enabling the restricted public
    `pull_request_target` trigger. It reads the submitted bytes at their exact
@@ -61,7 +113,7 @@ display_names array are read as empty. The old v1 link-only format remains
 5. The trusted publisher uses the existing protected cache publisher
    environment and app token. It merges current public profile and legacy
    links with the proposal, normalizes the union (blacklists always win),
-   and replaces both published files atomically in a normal fast-forward
+   and replaces all three published files atomically in a normal fast-forward
    commit. It checks both the exact base and reviewed PR head immediately
    before publishing. If a concurrent publication changes main, re-run
    the reviewed workflow so it uses the new baseline. No raw draft is
@@ -74,9 +126,39 @@ replacement files to a temporary directory:
 
 ```sh
 python3 creator-links/profiles.py creator-links/creator_profiles.json \
-  --legacy creator-links/linked_accounts.json --merge reviewed.json \
-  --output /tmp/creator_profiles.json --legacy-output /tmp/linked_accounts.json
+  --legacy creator-links/linked_accounts.json --compact-feed creator-links/creator_profiles_v2.json \
+  --site-ids creator-links/site_ids.json --merge reviewed.json --output /tmp/creator_profiles.json \
+  --legacy-output /tmp/linked_accounts.json --compact-output /tmp/creator_profiles_v2.json
 ```
+
+For the first seed only, the compact snapshot can be generated losslessly
+from an existing valid v1 snapshot:
+
+```sh
+python3 creator-links/profiles.py creator-links/creator_profiles.json \
+  --compact-output /tmp/creator_profiles_v2.json
+```
+
+After the seed, the standalone registry is authoritative. To register
+an additional service or supported target, a maintainer simply appends
+the typed key to the end of `creator-links/site_ids.json`, one quoted
+string per line. Do not sort, renumber, delete or reuse existing site IDs.
+No compact profile snapshot rewrite is required. For a new Booru, first
+add the supported key to the validator, then register its `booru:<key>`
+entry explicitly. A contributor cannot register a site automatically.
+
+Validate the edit locally:
+
+```sh
+python3 creator-links/profiles.py creator-links/creator_profiles.json \
+  --compact-feed creator-links/creator_profiles_v2.json --site-ids creator-links/site_ids.json
+```
+
+Main's validator checks the standalone registry against its previous
+version for append-only preservation, rejects unknown or duplicate site
+keys, and checks that the compact snapshot's embedded registry is a
+prefix of the authoritative one. A subsequent normal publication uses
+the full authoritative dictionary while leaving that file unchanged.
 
 The legacy validator and its original `--merge` command still work for old
 link-only exports. For a directly reviewed legacy-only change, the next

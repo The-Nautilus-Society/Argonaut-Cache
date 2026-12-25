@@ -2,9 +2,12 @@ import hashlib
 import json
 from pathlib import Path
 import tempfile
+import subprocess
+import sys
 import unittest
+from unittest.mock import patch
 
-from profiles import FORMAT, BOORUS, encode, merged, normalized, parse, profile, projection, validate
+from profiles import FORMAT, BOORUS, compact, encode, expand, merged, normalized, parse, profile, projection, require_registered, validate
 from profile_proposal import proposal_path, verify_blob
 
 A = ["patreon", "1", "fanbox", "2"]
@@ -91,6 +94,168 @@ class Tests(unittest.TestCase):
             path.write_bytes(encode(doc([A], [A])))
             with self.assertRaises(ValueError):
                 parse(path)
+
+    def test_grouped_v2_round_trips_per_board_and_preserves_tombstones(self):
+        matching = Q[:2] + ["e621", Q[3]]
+        different_creator = ["fanbox", "2", "e621", Q[3]]
+        same_board_different_query = Q[:3] + ["another_artist"]
+        old = normalized(doc([A], booru_queries=[Q, matching, different_creator,
+                                                same_board_different_query], display_names=[D, REF]))
+        grouped = compact(old, include_known=False)
+        self.assertEqual(grouped["version"], 2)
+        self.assertNotIn("booru_queries", grouped)
+        self.assertEqual(grouped["sites"], ["booru:danbooru", "booru:e621", "service:fanbox", "service:patreon"])
+        self.assertIn([4, Q[1], Q[3], [1, 2]], grouped["queries"])
+        self.assertIn([3, "2", "account", [4, "1"]], grouped["display_names"])
+        self.assertEqual(grouped["links"], [[3, "2", 4, "1"]])
+        self.assertEqual(expand(grouped), old)
+        self.assertEqual(expand(compact(normalized(doc()))), normalized(doc()))
+        # Blocking only Danbooru does not block the identical e621 query
+        # or that query under a different creator identity.
+        incoming = expand(compact(normalized(doc(booru_blacklist=[Q]))))
+        blocked = merged(old, projection(old), incoming)
+        self.assertNotIn(Q, blocked["booru_queries"])
+        self.assertIn(matching, blocked["booru_queries"])
+        self.assertIn(different_creator, blocked["booru_queries"])
+        self.assertIn(same_board_different_query, blocked["booru_queries"])
+        self.assertEqual(merged(blocked, projection(blocked), old), blocked)
+        self.assertEqual(expand(compact(blocked)), blocked)
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "proposal.json"
+            raw = encode(compact(blocked))
+            file.write_bytes(raw)
+            path = f"creator-links/contributions/{hashlib.sha256(raw).hexdigest()}.json"
+            self.assertEqual(verify_blob(file, path), blocked)
+            self.assertEqual(parse(file, version=2), blocked)
+            with self.assertRaises(ValueError):
+                parse(file, version=1)
+
+    def test_registry_ids_survive_new_sites_and_unused_keys(self):
+        current = normalized(doc(booru_queries=[Q]))
+        initial = compact(current)
+        self.assertEqual(set(initial["sites"]), {f"booru:{key}" for key in BOORUS} | {"service:patreon"})
+        registry = initial["sites"] + ["service:unused"]
+        # A contributor can have a different local registry, including unused
+        # entries. Neither their order nor unused keys enter the shared registry.
+        incoming = normalized(doc(booru_queries=[Q, R], display_names=[REF]))
+        proposal_registry = ["service:ignored", "service:patreon", "booru:danbooru"]
+        proposal = compact(incoming, proposal_registry)
+        self.assertEqual(expand(proposal), incoming)
+        with self.assertRaisesRegex(ValueError, "service:fanbox"):
+            require_registered(expand(proposal), registry)
+        # Registration is a separate maintainer action, not an upload.
+        registry = registry + ["service:fanbox"]
+        require_registered(expand(proposal), registry)
+        after = merged(current, projection(current), expand(proposal))
+        result = compact(after, registry, include_known=False)
+        self.assertEqual(result["sites"], registry)
+        self.assertNotIn("service:ignored", result["sites"])
+        self.assertEqual(expand(result), after)
+        self.assertEqual(result["queries"], sorted(result["queries"],
+            key=lambda r: (result["sites"][r[0]-1], r[1], r[2])))
+        # The original Patreon ID stays fixed even though Fanbox sorts first.
+        patreon_id = registry.index("service:patreon") + 1
+        self.assertIn([patreon_id, Q[1], Q[3], [registry.index("booru:danbooru") + 1]], result["queries"])
+        # A registered but unused key is legal and remains in place.
+        self.assertEqual(expand(compact(normalized(doc()), registry)), normalized(doc()))
+        with patch("profiles.MAX_SITES", len(registry) - 1), self.assertRaises(ValueError):
+            compact(after, registry)
+        blocked_unknown = normalized(doc(booru_blacklist=[["service_x", "1", "e621", "unknown_artist"]]))
+        with self.assertRaisesRegex(ValueError, "service:service_x"):
+            require_registered(blocked_unknown, registry)
+
+    def test_independent_registry_append_and_append_only_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            v1, v2, new, ids, prior = (root / name for name in
+                                      ("v1.json", "v2.json", "new.json", "site_ids.json", "old_ids.json"))
+            current = normalized(doc(booru_queries=[Q]))
+            original = compact(current)
+            v1.write_bytes(encode(current))
+            v2.write_bytes(encode(original))
+            prior.write_text(json.dumps(original["sites"]))
+            cli = [sys.executable, str(Path(__file__).with_name("profiles.py")), str(v1)]
+            def run(*args):
+                return subprocess.run(cli + [str(arg) for arg in args], capture_output=True, text=True)
+            registry = original["sites"] + ["service:zzz", "service:aaa"]
+            ids.write_text(json.dumps(registry, indent=2) + "\n")
+            # Appending manually does not require rewriting the compact feed.
+            result = run("--compact-feed", v2, "--site-ids", ids, "--previous-site-ids", prior)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(v2.read_bytes()), original)
+            # Next publication/re-encode includes the full authoritative list.
+            result = run("--compact-feed", v2, "--site-ids", ids, "--compact-output", new)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            registered = json.loads(new.read_bytes())
+            self.assertEqual(registered["sites"], registry)
+            self.assertEqual(registered["queries"], original["queries"])
+            self.assertEqual(expand(registered), current)
+            self.assertEqual(json.loads(ids.read_bytes()), registry)
+            # A locally valid reordered embedded dictionary must fail authoritative
+            # prefix validation even if rows decode to the same expanded data.
+            new.write_bytes(encode(compact(current, list(reversed(registry)), include_known=False)))
+            self.assertNotEqual(run("--compact-feed", new, "--site-ids", ids).returncode, 0)
+            # Even when v2's prefix matches, an older unused registered ID may
+            # not be removed or moved.
+            for invalid in (registry[:-1], registry[:-2] + registry[-2:][::-1]):
+                ids.write_text(json.dumps(invalid))
+                previous = root / "prior_extended.json"
+                previous.write_text(json.dumps(registry))
+                self.assertNotEqual(run("--compact-feed", v2, "--site-ids", ids,
+                                        "--previous-site-ids", previous).returncode, 0)
+            for key in ("service:patreon", "booru:missing", "social:x", "service:bad service"):
+                ids.write_text(json.dumps(registry + [key]))
+                self.assertNotEqual(run("--compact-feed", v2, "--site-ids", ids).returncode, 0)
+
+    def test_grouped_v2_rejects_noncanonical_rows_targets_and_expansion(self):
+        matching = Q[:2] + ["e621", Q[3]]
+        grouped = compact(normalized(doc(booru_queries=[Q, matching])), include_known=False)
+        row = grouped["queries"][0]
+        invalid_rows = [
+            row[:3] + [[]],
+            row[:3] + [[1, 1]],
+            row[:3] + [[2, 1]],
+            row[:3] + [["booru:danbooru"]],
+            row[:3] + [[3]],  # service index, not a target
+            row[:3] + [[0]],
+            row[:3] + [[4]],
+            row[:3] + [[True]],
+            row[:3] + [[1.0]],
+            row[:3] + [[{"private": "value"}]],
+            row[:3] + [1],
+            row[:2] + ["  " + Q[3], row[3]],
+            row[:2] + ["https://private.example", row[3]],
+            [1, *row[1:]],  # Booru anchor
+            [True, *row[1:]],
+            [0, *row[1:]],
+        ]
+        for invalid in invalid_rows:
+            with self.subTest(row=invalid), self.assertRaises(ValueError):
+                expand({**grouped, "queries": [invalid]})
+        for invalid in (
+            {**grouped, "queries": [row[:3] + [[1]], row[:3] + [[2]]]},
+            {**grouped, "queries": [row, row]},
+            {**grouped, "query_blacklist": [row]},
+            {**grouped, "booru_queries": []},
+            {**grouped, "version": True},
+            {**grouped, "version": 2.0},
+            {**grouped, "sites": ["booru:danbooru", "booru:other", "service:patreon"]},
+            {**grouped, "sites": ["booru:danbooru", "social:x", "service:patreon"]},
+            {**grouped, "sites": ["booru:danbooru", "booru:e621", "service:bad service"]},
+            {**grouped, "sites": grouped["sites"] + ["service:patreon"]},
+            {**grouped, "sites": grouped["sites"] + [{}]},
+            {**grouped, "links": [[1, "1", 3, "2"]]},
+            {**grouped, "links": [[3, "1", 3, 2]]},
+            {**grouped, "display_names": [[3, "1", "account", "patreon:1"]]},
+            {**grouped, "display_names": [[3, "1", "account", [1, "2"]]]},
+            {**grouped, "display_names": [[3, "1", "account", [3, 2]]]},
+        ):
+            with self.subTest(doc=invalid), self.assertRaises(ValueError):
+                expand(invalid)
+        with patch("profiles.MAX_EDGES", 2), self.assertRaises(ValueError):
+            # One grouped row can reference more targets than the max expanded
+            # budget after accounting for other data.
+            expand({**grouped, "display_names": [[3, "1", "text", "Artist"]]})
 
     def test_digest_and_exact_pr_scope(self):
         raw = encode(normalized(doc([A], booru_queries=[Q])))

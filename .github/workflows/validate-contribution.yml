@@ -269,10 +269,11 @@ jobs:
         run: |
           bash creator-links/prepare-proposal.sh "$PR" "$EXPECTED"
           cp "$RUNNER_TEMP/creator-profile-published.json" creator-links/creator_profiles.json
+          cp "$RUNNER_TEMP/creator-profile-v2.json" creator-links/creator_profiles_v2.json
           cp "$RUNNER_TEMP/creator-profile-legacy.json" creator-links/linked_accounts.json
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add creator-links/creator_profiles.json creator-links/linked_accounts.json
+          git add creator-links/creator_profiles.json creator-links/creator_profiles_v2.json creator-links/linked_accounts.json
           if ! git diff --cached --quiet; then
             git commit -m "Publish reviewed creator profile contribution #$PR"
           fi
