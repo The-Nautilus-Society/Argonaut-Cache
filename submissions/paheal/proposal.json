@@ -1,0 +1,11 @@
+{
+  "baseManifestSha256": "12117d2b6eb614ecb3062a17105a563cdfeba59cf70b6c6bc4e46008c42178d9",
+  "baseSiteSha256": "9a44e2a2620f188e7ecc4ab53646eb692ef15a9aa48188bdca923250d9b7e909",
+  "site": "paheal",
+  "replace": [
+    "v2-paheal-df13a234f96de40f2de3faf68211e216e752013929ddb77972e785c4c30434f9.7z"
+  ],
+  "archives": [
+    "v2-paheal-556a5838b95636cce92b853ac9ea4f991af614369c71220428ed439e060f9bcf.7z"
+  ]
+}
