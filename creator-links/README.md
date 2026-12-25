@@ -6,7 +6,7 @@ The three public feed paths are:
 - `linked_accounts.json`: the original link-only snapshot (older clients).
 
 The separate `site_ids.json` file is the authoritative append-only
-registry of typed site keys. Its 1-based array position is each stable ID.
+registry of typed site keys. Each explicit positive numbered key is its stable ID.
 
 These are separate from the Booru post cache. All three profile feeds are
 replaced by one trusted publication commit after reviewing contributions;
@@ -141,8 +141,12 @@ python3 creator-links/profiles.py creator-links/creator_profiles.json \
 
 After the seed, the standalone registry is authoritative. To register
 an additional service or supported target, a maintainer simply appends
-the typed key to the end of `creator-links/site_ids.json`, one quoted
-string per line. Do not sort, renumber, delete or reuse existing site IDs.
+the typed key beneath the final entry of `creator-links/site_ids.json`,
+with the next consecutive numeric key (for example, `"32": "service:newservice"`).
+Use canonical decimal keys from 1 upward, with no holes or duplicates.
+Do not renumber, delete or reuse existing site IDs. The original array
+registry remains readable for migration; published dictionaries continue
+to embed array prefixes by numeric ID.
 No compact profile snapshot rewrite is required. For a new Booru, first
 add the supported key to the validator, then register its `booru:<key>`
 entry explicitly. A contributor cannot register a site automatically.

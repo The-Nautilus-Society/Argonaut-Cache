@@ -178,7 +178,8 @@ class Tests(unittest.TestCase):
             def run(*args):
                 return subprocess.run(cli + [str(arg) for arg in args], capture_output=True, text=True)
             registry = original["sites"] + ["service:zzz", "service:aaa"]
-            ids.write_text(json.dumps(registry, indent=2) + "\n")
+            numbered = {str(i): key for i, key in enumerate(registry, 1)}
+            ids.write_text(json.dumps(numbered, indent=2) + "\n")
             # Appending manually does not require rewriting the compact feed.
             result = run("--compact-feed", v2, "--site-ids", ids, "--previous-site-ids", prior)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -190,7 +191,11 @@ class Tests(unittest.TestCase):
             self.assertEqual(registered["sites"], registry)
             self.assertEqual(registered["queries"], original["queries"])
             self.assertEqual(expand(registered), current)
-            self.assertEqual(json.loads(ids.read_bytes()), registry)
+            self.assertEqual(json.loads(ids.read_bytes()), numbered)
+            # Explicit numeric keys determine IDs, not object member order.
+            ids.write_text(json.dumps(dict(reversed(list(numbered.items())))))
+            self.assertEqual(run("--compact-feed", v2, "--site-ids", ids).returncode, 0)
+            ids.write_text(json.dumps(numbered))
             # A locally valid reordered embedded dictionary must fail authoritative
             # prefix validation even if rows decode to the same expanded data.
             new.write_bytes(encode(compact(current, list(reversed(registry)), include_known=False)))
@@ -203,6 +208,17 @@ class Tests(unittest.TestCase):
                 previous.write_text(json.dumps(registry))
                 self.assertNotEqual(run("--compact-feed", v2, "--site-ids", ids,
                                         "--previous-site-ids", previous).returncode, 0)
+            for invalid in (
+                {**numbered, "0": "service:z"},
+                {**numbered, "01": "service:z"},
+                {**numbered, "+1": "service:z"},
+                {key: value for key, value in numbered.items() if key != "2"},
+                {**numbered, "2": True},
+            ):
+                ids.write_text(json.dumps(invalid))
+                self.assertNotEqual(run("--compact-feed", v2, "--site-ids", ids).returncode, 0)
+            ids.write_text(json.dumps(numbered)[:-1] + ', "1": "service:z"}')
+            self.assertNotEqual(run("--compact-feed", v2, "--site-ids", ids).returncode, 0)
             for key in ("service:patreon", "booru:missing", "social:x", "service:bad service"):
                 ids.write_text(json.dumps(registry + [key]))
                 self.assertNotEqual(run("--compact-feed", v2, "--site-ids", ids).returncode, 0)

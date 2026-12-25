@@ -253,6 +253,19 @@ def read_json(path):
     return json.loads(raw, object_pairs_hook=unique_object)
 
 
+def read_registry(path):
+    raw = read_json(path)
+    # The first public registry was an array; retain read compatibility for
+    # migration and previous-prefix validation. Explicit numbered keys are
+    # canonical, contiguous and resolved numerically, never by object order.
+    if isinstance(raw, dict):
+        keys = [str(i) for i in range(1, len(raw) + 1)] if len(raw) <= MAX_SITES else []
+        if len(keys) != len(raw) or set(raw) != set(keys):
+            raise ValueError("Site registry IDs must be contiguous canonical positive numbers")
+        raw = [raw[key] for key in keys]
+    return validate_registry(raw)
+
+
 def read_document(path):
     doc = read_json(path)
     if not isinstance(doc, dict):
@@ -311,7 +324,7 @@ def main():
     current = parse(args.snapshot, version=1 if args.compact_feed else None)
     if args.compact_feed and not args.site_ids:
         cli.error("--compact-feed requires --site-ids")
-    registry = validate_registry(read_json(args.site_ids)) if args.site_ids else []
+    registry = read_registry(args.site_ids) if args.site_ids else []
     if args.compact_feed:
         published = read_document(args.compact_feed)
         if expand(published) != current:
@@ -324,7 +337,7 @@ def main():
     if args.previous_site_ids:
         if not args.site_ids:
             cli.error("--previous-site-ids requires --site-ids")
-        previous = validate_registry(read_json(args.previous_site_ids))
+        previous = read_registry(args.previous_site_ids)
         if registry[:len(previous)] != previous:
             raise ValueError("Published site registry must preserve all previous IDs in order")
     if args.merge:
