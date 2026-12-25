@@ -1,0 +1,11 @@
+{
+  "baseManifestSha256": "c600fa9b90db10ed47ec8e7f18f06e5a7dbe29cab7450def59b4253e3fa931aa",
+  "baseSiteSha256": "5731fcc677cb33011fbfa54d8f334cd32290622e7d06b7ad07a1439334b8e34a",
+  "site": "bleachbooru",
+  "replace": [
+    "v2-bleachbooru-3cf55cfa4d36b42bc3b99a59deaf1f823c16d3ef6742fedc246abd6ea2da15bc.7z"
+  ],
+  "archives": [
+    "v2-bleachbooru-3ab5ac72a6fd27cf547e936357db61cf901a58af023b17c660f1b6702676bd35.7z"
+  ]
+}
