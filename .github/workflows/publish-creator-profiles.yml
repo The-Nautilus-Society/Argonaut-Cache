@@ -32,7 +32,7 @@ jobs:
     if: >-
       github.repository == 'The-Nautilus-Society/Argonaut-Cache' &&
       github.ref == 'refs/heads/main' &&
-      github.actor_id == '8496821'
+      (github.actor_id == '8496821' || github.actor_id == '41898282')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -48,6 +48,7 @@ jobs:
           PR: ${{ inputs.pull_request }}
           EXPECTED: ${{ inputs.commit }}
           PREFER_PROPOSAL_NAMES: ${{ inputs.prefer_proposal_names }}
+          AUTO_PROFILE: ${{ github.actor_id == '41898282' && (inputs.publish && 'publish' || 'validate') || '' }}
         run: bash creator-links/prepare-proposal.sh "$PR" "$EXPECTED"
   publish:
     needs: validate
@@ -55,8 +56,11 @@ jobs:
       needs.validate.result == 'success' &&
       github.repository == 'The-Nautilus-Society/Argonaut-Cache' &&
       github.ref == 'refs/heads/main' &&
-      github.actor_id == '8496821' &&
+      (github.actor_id == '8496821' || github.actor_id == '41898282') &&
       inputs.publish
+    concurrency:
+      group: cache-feed-publisher
+      cancel-in-progress: false
     environment: cache-publisher
     permissions:
       contents: read
@@ -76,6 +80,7 @@ jobs:
           PR: ${{ inputs.pull_request }}
           EXPECTED: ${{ inputs.commit }}
           PREFER_PROPOSAL_NAMES: ${{ inputs.prefer_proposal_names }}
+          AUTO_PROFILE: ${{ github.actor_id == '41898282' && (inputs.publish && 'publish' || 'validate') || '' }}
         run: |
           bash creator-links/prepare-proposal.sh "$PR" "$EXPECTED"
           cp "$RUNNER_TEMP/creator-profile-published.json" creator-links/creator_profiles.json

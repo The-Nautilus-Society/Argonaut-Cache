@@ -1,0 +1,39 @@
+"""Select an exact public draft for trusted-main validation or owner publication."""
+import json
+import sys
+
+from profile_proposal import OWNER_ID, BRANCH, SHA
+
+
+def choose(pull_pages, run_pages, repo_id):
+    runs = [run for page in run_pages for run in page["workflow_runs"]]
+    if any(run["status"] != "completed" for run in runs):
+        return None
+    attempted = {run["display_title"] for run in runs}
+    for pr in sorted((p for page in pull_pages for p in page), key=lambda p: p["number"]):
+        head = pr.get("head") or {}
+        number = pr.get("number")
+        if (pr.get("state") != "open" or pr.get("draft") is not True
+                or (pr.get("base") or {}).get("ref") != "main"
+                or (head.get("repo") or {}).get("id") != repo_id
+                or not BRANCH.fullmatch(head.get("ref", ""))
+                or not SHA.fullmatch(head.get("sha", ""))
+                or type(number) is not int or not 1 <= number <= 9_999_999_999):
+            continue
+        publish = (pr.get("user") or {}).get("id") == OWNER_ID
+        mode = "publish" if publish else "validate"
+        sha = head["sha"]
+        if f"Creator profiles #{number} @{sha} ({mode})" in attempted:
+            continue
+        return {"ref": "main", "inputs": {"pull_request": str(number), "commit": sha, "publish": publish}}
+    return None
+
+
+if __name__ == "__main__":
+    with open(sys.argv[1]) as f:
+        pulls = json.load(f)
+    with open(sys.argv[2]) as f:
+        runs = json.load(f)
+    result = choose(pulls, runs, int(sys.argv[3]))
+    if result:
+        print(json.dumps(result))

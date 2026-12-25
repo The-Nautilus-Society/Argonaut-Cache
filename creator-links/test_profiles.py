@@ -58,6 +58,9 @@ class Tests(unittest.TestCase):
         new = normalized(doc(display_names=[conflict]))
         self.assertEqual(merged(old, projection(old), new), old)
         self.assertEqual(merged(old, projection(old), new, True), new)
+        with self.assertRaisesRegex(ValueError, "Published display names changed"):
+            merged(old, projection(old), new, reject_name_conflicts=True)
+        self.assertEqual(merged(old, projection(old), old, reject_name_conflicts=True), old)
         with self.assertRaises(ValueError):
             normalized(doc(display_names=[D, conflict]))
         for invalid in (D[:2]+["private","name"], D[:3]+["https://x.test"],
@@ -98,6 +101,16 @@ class Tests(unittest.TestCase):
               "head":{"ref":f"creator-links/contribution-{digest}", "sha":sha}}
         compare = {"files":[{"filename":path,"status":"added"}]}
         self.assertEqual(proposal_path(pr, compare, sha, 1), path)
+        pr.update(draft=True, user={"id":8496821})
+        pr["head"]["repo"] = {"id":1}
+        self.assertEqual(proposal_path(pr, compare, sha, 1, "publish"), path)
+        pr["user"]["id"] = 123
+        self.assertEqual(proposal_path(pr, compare, sha, 1, "validate"), path)
+        with self.assertRaises(ValueError):
+            proposal_path(pr, compare, sha, 1, "publish")
+        pr["head"]["repo"]["id"] = 2
+        with self.assertRaises(ValueError):
+            proposal_path(pr, compare, sha, 1, "validate")
         for changed in [
             {"files":compare["files"] + [{"filename":".github/workflows/evil.yml","status":"modified"}]},
             {"files":[{"filename":path,"status":"modified"}]},

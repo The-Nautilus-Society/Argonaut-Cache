@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 from profiles import encode, normalized, projection, parse
-from test_profiles import A, B, Q, doc
+from test_profiles import A, B, Q, D, doc
 
 
 @unittest.skipUnless(shutil.which("git") and shutil.which("jq") and shutil.which("bash"), "needs git, jq and bash")
@@ -34,13 +34,14 @@ class PrepareTest(unittest.TestCase):
             cache.mkdir()
             for name in ("validate.py", "profiles.py", "profile_proposal.py", "prepare-proposal.sh"):
                 shutil.copy(scripts / name, cache / name)
-            current = normalized(doc([A], booru_queries=[Q]))
+            current = normalized(doc([A], booru_queries=[Q], display_names=[D]))
             (cache / "creator_profiles.json").write_bytes(encode(current))
             (cache / "linked_accounts.json").write_bytes(encode(projection(current)))
             git("add", ".")
             git("commit", "-m", "trusted base")
             base = git("rev-parse", "HEAD")
-            raw = encode(normalized(doc([B], [A])))
+            changed_name = D[:3] + ["Corrected Name"]
+            raw = encode(normalized(doc([B], [A], display_names=[changed_name])))
             digest = hashlib.sha256(raw).hexdigest()
             branch = f"creator-links/contribution-{digest}"
             path = f"creator-links/contributions/{digest}.json"
@@ -55,7 +56,8 @@ class PrepareTest(unittest.TestCase):
             git("checkout", "main")
             git("clone", str(remote), str(local), cwd=root)
             pr = {"state": "open", "base": {"ref": "main", "repo": {"id": 1}},
-                  "changed_files": 1, "head": {"sha": expected, "ref": branch}}
+                  "changed_files": 1, "draft": True, "user": {"id": 8496821},
+                  "head": {"sha": expected, "ref": branch, "repo": {"id":1}}}
             (root / "pr.json").write_text(json.dumps(pr))
             (root / "compare.json").write_text(json.dumps({"files":[{"filename":path,"status":"added"}]}))
             gh = bin_dir / "gh"
@@ -70,7 +72,16 @@ class PrepareTest(unittest.TestCase):
             result = run()
             self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
             published = parse(runner / "creator-profile-published.json")
-            self.assertEqual(published, normalized(doc([B], [A], [Q])))
+            self.assertEqual(published, normalized(doc([B], [A], [Q], display_names=[D])))
+            env["AUTO_PROFILE"] = "publish"
+            result=run()
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            self.assertEqual(parse(runner / "creator-profile-published.json"), normalized(doc([B], [A], [Q], display_names=[changed_name])))
+            pr["user"]["id"] = 123
+            (root / "pr.json").write_text(json.dumps(pr))
+            self.assertNotEqual(run().returncode, 0)
+            env["AUTO_PROFILE"] = "validate"
+            self.assertEqual(run().returncode, 0)
             self.assertEqual(git("rev-parse", "HEAD", cwd=local), base)
             self.assertEqual(git("status", "--porcelain", cwd=local), "")
             self.assertFalse((local / path).exists())

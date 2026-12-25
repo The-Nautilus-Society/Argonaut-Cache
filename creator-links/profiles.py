@@ -133,11 +133,15 @@ def encode(doc):
     return raw
 
 
-def merged(current, legacy, proposal, prefer_proposal_names=False):
+def merged(current, legacy, proposal, prefer_proposal_names=False, reject_name_conflicts=False):
     validate_legacy(legacy)
     # Include current v1 even when an older client/maintainer has made a
     # separately reviewed link-only update after the last profiles publication.
     # Never subtract any previously published tombstone.
+    if reject_name_conflicts:
+        existing = {tuple(row[:2]): row for row in current["display_names"]}
+        if any(tuple(row[:2]) in existing and existing[tuple(row[:2])] != row for row in proposal["display_names"]):
+            raise ValueError("Published display names changed since submission; sync and review again or use manual publication")
     docs = (proposal, current, profile(legacy)) if prefer_proposal_names else (current, profile(legacy), proposal)
     out = validate(normalized(*docs))
     validate_legacy(projection(out))
@@ -153,17 +157,18 @@ def main():
     cli.add_argument("--legacy-output", type=Path, help="Compatible link-only output")
     cli.add_argument("--prefer-proposal-names", action="store_true",
                      help="Explicit reviewed choice: overwrite existing names for keys in this proposal")
+    cli.add_argument("--reject-name-conflicts", action="store_true")
     args = cli.parse_args()
     current = parse(args.snapshot)
     if args.merge:
         if not args.legacy or not args.output or not args.legacy_output:
             cli.error("merge requires --legacy, --output and --legacy-output")
-        current = merged(current, parse_legacy(args.legacy), parse(args.merge), args.prefer_proposal_names)
+        current = merged(current, parse_legacy(args.legacy), parse(args.merge), args.prefer_proposal_names, args.reject_name_conflicts)
         # Encode/validate both before any write; a publication commit swaps both.
         full_bytes, legacy_bytes = encode(current), encode(projection(current))
         args.output.write_bytes(full_bytes)
         args.legacy_output.write_bytes(legacy_bytes)
-    elif args.output or args.legacy_output or args.prefer_proposal_names:
+    elif args.output or args.legacy_output or args.prefer_proposal_names or args.reject_name_conflicts:
         cli.error("output/name options require --merge")
     elif args.legacy:
         legacy = parse_legacy(args.legacy)

@@ -11,9 +11,10 @@ from profiles import MAX_BYTES, parse
 PREFIX = "creator-links/contributions/"
 BRANCH = re.compile(r"creator-links/contribution-([0-9a-f]{64})")
 SHA = re.compile(r"[0-9a-f]{40}")
+OWNER_ID = 8496821
 
 
-def proposal_path(pr, comparison, expected, repo_id):
+def proposal_path(pr, comparison, expected, repo_id, automatic=None):
     head = pr.get("head") or {}
     match = BRANCH.fullmatch(head.get("ref", ""))
     if (not match or not SHA.fullmatch(expected) or pr.get("state") != "open"
@@ -21,6 +22,10 @@ def proposal_path(pr, comparison, expected, repo_id):
             or ((pr.get("base") or {}).get("repo") or {}).get("id") != repo_id
             or head.get("sha") != expected or pr.get("changed_files") != 1):
         raise ValueError("Not an open, exact-head creator profile proposal for this repository")
+    if automatic and (pr.get("draft") is not True
+            or (head.get("repo") or {}).get("id") != repo_id
+            or (automatic == "publish" and (pr.get("user") or {}).get("id") != OWNER_ID)):
+        raise ValueError("Automatic publication requires the owner's own same-repository draft")
     path = PREFIX + match[1] + ".json"
     files = comparison.get("files")
     if (not isinstance(files, list) or len(files) != 1
@@ -45,10 +50,11 @@ def main():
     modes = cli.add_mutually_exclusive_group(required=True)
     modes.add_argument("--metadata", nargs=4, metavar=("PR_JSON", "COMPARE_JSON", "SHA", "REPO_ID"))
     modes.add_argument("--blob", nargs=2, metavar=("LOCAL_JSON", "EXPECTED_PATH"))
+    cli.add_argument("--automatic", choices=("validate", "publish"))
     args = cli.parse_args()
     if args.metadata:
         pr, compare, sha, repo_id = args.metadata
-        print(proposal_path(json.loads(Path(pr).read_text()), json.loads(Path(compare).read_text()), sha, int(repo_id)))
+        print(proposal_path(json.loads(Path(pr).read_text()), json.loads(Path(compare).read_text()), sha, int(repo_id), args.automatic))
     else:
         path, name = args.blob
         verify_blob(Path(path), name)

@@ -17,7 +17,9 @@ jq -e --argjson count "$count" '(.files | length) == $count' "$prefix-compare.js
 
 # Public repo; no write credentials are available while reading candidate data.
 # The partial fetch keeps unrelated candidate file contents out of the checkout.
-git fetch --no-tags --depth=1 --filter=blob:none origin "refs/pull/$PR/head"
+depth=1
+if [[ "${AUTO_PROFILE:-}" == publish ]]; then depth=2; fi
+git fetch --no-tags --depth="$depth" --filter=blob:none origin "refs/pull/$PR/head"
 [[ "$(git rev-parse FETCH_HEAD)" == "$EXPECTED" ]]
 
 extract_data() {
@@ -49,12 +51,22 @@ if [[ "${3:-}" == "--validate-pr" ]] &&
   exit 0
 fi
 
+auto_options=()
+if [[ -n "${AUTO_PROFILE:-}" ]]; then auto_options+=(--automatic "$AUTO_PROFILE"); fi
 path=$(python3 creator-links/profile_proposal.py --metadata \
-  "$prefix-pr.json" "$prefix-compare.json" "$EXPECTED" "$GITHUB_REPOSITORY_ID")
+  "$prefix-pr.json" "$prefix-compare.json" "$EXPECTED" "$GITHUB_REPOSITORY_ID" "${auto_options[@]}")
 extract_data "$path" "$prefix-proposal.json"
 python3 creator-links/profile_proposal.py --blob "$prefix-proposal.json" "$path"
 name_options=()
-if [[ "${PREFER_PROPOSAL_NAMES:-false}" == true ]]; then
+if [[ "${AUTO_PROFILE:-}" == publish ]]; then
+  # An owner-reviewed full export can change names only against its original
+  # published profile baseline. Never let an older export undo newer names.
+  if [[ "$(git ls-tree HEAD -- creator-links/creator_profiles.json)" == "$(git ls-tree "$EXPECTED^" -- creator-links/creator_profiles.json)" ]]; then
+    name_options+=(--prefer-proposal-names)
+  else
+    name_options+=(--reject-name-conflicts)
+  fi
+elif [[ "${PREFER_PROPOSAL_NAMES:-false}" == true ]]; then
   name_options+=(--prefer-proposal-names)
 fi
 python3 creator-links/profiles.py creator-links/creator_profiles.json \

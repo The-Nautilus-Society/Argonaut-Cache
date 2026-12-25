@@ -1,0 +1,44 @@
+name: Dispatch pending creator profiles
+on:
+  schedule:
+    - cron: '4-59/5 * * * *'
+  workflow_dispatch:
+  repository_dispatch:
+    types: [cache-contribution-ready]
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/dispatch-creator-profiles.yml
+      - .github/workflows/publish-creator-profiles.yml
+      - creator-links/select_profile_proposal.py
+permissions:
+  contents: read
+  pull-requests: read
+  actions: write
+concurrency:
+  group: creator-profile-dispatcher
+  cancel-in-progress: false
+jobs:
+  dispatch:
+    if: github.repository == 'The-Nautilus-Society/Argonaut-Cache' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: creator-links
+      - name: Dispatch one eligible exact draft, using only public metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/workflows/publish-creator-profiles.yml/runs?event=workflow_dispatch&per_page=100" > "$RUNNER_TEMP/profile-runs.json"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&sort=created&direction=asc&per_page=100" > "$RUNNER_TEMP/profile-pulls.json"
+          proposal=$(python3 creator-links/select_profile_proposal.py "$RUNNER_TEMP/profile-pulls.json" "$RUNNER_TEMP/profile-runs.json" "$GITHUB_REPOSITORY_ID")
+          if [[ -z "$proposal" ]]; then
+            echo 'No unattempted eligible creator profile draft.'
+            exit 0
+          fi
+          printf '%s' "$proposal" | gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/publish-creator-profiles.yml/dispatches" --input -

@@ -44,20 +44,19 @@ display_names array are read as empty. The old v1 link-only format remains
    `creator-links/contribution-<64 lowercase sha256>`, adding exactly
    `creator-links/contributions/<same sha256>.json`. The hash is of the exact
    uploaded JSON bytes. It cannot modify the published snapshots or code.
-3. The automatic validation runs the trusted **main** scripts and reads
-   the submitted bytes at their exact commit, without checking out or
-   executing the contributor's tree. It validates/merges the proposal in a
-   temporary directory but never publishes it.
-4. A maintainer reviews the PR data (public identities and tags are a
-   semantic review, not something format validation can prove).
-   In Actions → **Publish reviewed creator profiles** → Run workflow on
-   main, enter the PR number and exact reviewed head SHA. Leave
-   `publish` unchecked to validate again, check it after review to publish.
-   Existing published names are retained on conflict by default, so stale
-   full exports cannot silently overwrite them. If intentionally accepting
-   the exact proposed names for all conflicting creator keys, also check
-   `prefer_proposal_names` after inspecting those differences.
-5. The owner-only publisher uses the existing protected cache publisher
+3. The trusted main dispatcher notices drafts on its five-minute schedule
+   or on a client notification, without enabling the restricted public
+   `pull_request_target` trigger. It reads the submitted bytes at their exact
+   commit, never checks out or executes contributor code, and runs the
+   validator in a temporary directory.
+4. Owner-submitted drafts proceed automatically to publication after validation;
+   other same-repository drafts are validated but await owner review. The
+   owner can also use Actions → **Publish reviewed creator profiles** → Run
+   workflow on main, with the PR number and exact reviewed head SHA. Leave
+   `publish` unchecked for validation only. Owner automatic name corrections
+   apply when the source profile baseline is unchanged; if newer published
+   names conflict, sync/review again or manually choose `prefer_proposal_names`.
+5. The trusted publisher uses the existing protected cache publisher
    environment and app token. It merges current public profile and legacy
    links with the proposal, normalizes the union (blacklists always win),
    and replaces both published files atomically in a normal fast-forward
