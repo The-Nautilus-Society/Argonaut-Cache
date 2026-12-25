@@ -1,0 +1,11 @@
+{
+  "baseManifestSha256": "c90f8f3ea7a484c0ceb91cc20ef83b66d4f7b1f363a68dd1e0ab9fd20264a1d3",
+  "baseSiteSha256": "acb4e59330334f32d64a00dd5a791bc28acae6a7e95f6b5194e0205cabda311c",
+  "site": "e621",
+  "replace": [
+    "v2-e621-fcb283827011412fdc012480b0d924fffefc9fe99009b12e196da0bb4c268498.7z"
+  ],
+  "archives": [
+    "v2-e621-134cbb6e9c1e6cb8452d663f01912f3df74d4a5fc04b0105559e73c7740e1bde.7z"
+  ]
+}
