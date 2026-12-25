@@ -1,13 +1,13 @@
 {
   "format": "stashddl-booru-cache",
   "version": 2,
-  "exported": 1798234424,
+  "exported": 1798235380,
   "packs": [
     {
       "booru": null,
       "label": "Every booru",
-      "posts": 26810266,
-      "tags": 11550188,
+      "posts": 26859402,
+      "tags": 11555115,
       "files": [
         {
           "file": "v2-atfbooru-4ee7bee0c9d62805396fdb2c929f15d5dc4349d8e3428662f5bcb595dcdafb08.7z",
@@ -661,11 +661,11 @@
           "content": "8ad412f808724f4a662209d4ad84b1b0a7b2072a38dba325cc0c7bbc0a841445"
         },
         {
-          "file": "v2-paheal-556a5838b95636cce92b853ac9ea4f991af614369c71220428ed439e060f9bcf.7z",
-          "bytes": 7111902,
-          "sha256": "556a5838b95636cce92b853ac9ea4f991af614369c71220428ed439e060f9bcf",
-          "posts": 266377,
-          "content": "fb0b02fee8b614cda94bad01f8e7831c57c4894aadeb10ab080594c207200992"
+          "file": "v2-paheal-f0693ae68a1a8bfecaae58257cf068a695ab4b9102410730b765dd5f40ebf827.7z",
+          "bytes": 8382892,
+          "sha256": "f0693ae68a1a8bfecaae58257cf068a695ab4b9102410730b765dd5f40ebf827",
+          "posts": 315513,
+          "content": "362d9edd03224691057df1e9ed45c2307d9b270b71b9d0a10281035e4f336300"
         },
         {
           "file": "v2-rule34-0c18a454b87d38fd7b8249d3c1ed5695af7020be9efe622a116d4e04c10c19ac.7z",
@@ -3539,8 +3539,8 @@
     {
       "booru": "paheal",
       "label": "Rule34.paheal.net",
-      "posts": 3008730,
-      "tags": 561158,
+      "posts": 3057866,
+      "tags": 566085,
       "files": [
         {
           "file": "v2-paheal-ec5a0fcadbff1c0f0bd96cb58fa818eb09c7f036f98b4513546672719a221b2d.7z",
@@ -3648,11 +3648,11 @@
           "content": "8ad412f808724f4a662209d4ad84b1b0a7b2072a38dba325cc0c7bbc0a841445"
         },
         {
-          "file": "v2-paheal-556a5838b95636cce92b853ac9ea4f991af614369c71220428ed439e060f9bcf.7z",
-          "bytes": 7111902,
-          "sha256": "556a5838b95636cce92b853ac9ea4f991af614369c71220428ed439e060f9bcf",
-          "posts": 266377,
-          "content": "fb0b02fee8b614cda94bad01f8e7831c57c4894aadeb10ab080594c207200992"
+          "file": "v2-paheal-f0693ae68a1a8bfecaae58257cf068a695ab4b9102410730b765dd5f40ebf827.7z",
+          "bytes": 8382892,
+          "sha256": "f0693ae68a1a8bfecaae58257cf068a695ab4b9102410730b765dd5f40ebf827",
+          "posts": 315513,
+          "content": "362d9edd03224691057df1e9ed45c2307d9b270b71b9d0a10281035e4f336300"
         }
       ],
       "fill": [
@@ -3910,8 +3910,14 @@
         ]
       ],
       "hashCounts": {
-        "uniqueFiles": 3008730,
+        "uniqueFiles": 3057866,
         "postsWithoutMd5": 0
+      },
+      "mediaCounts": {
+        "images": 0,
+        "videos": 0,
+        "gifs": 0,
+        "unknown": 3057866
       }
     },
     {
