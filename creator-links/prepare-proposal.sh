@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Run only from trusted main. Fetch the exact reviewed PR as data, never
+# checkout, execute, source, or import code from the proposal.
+set -euo pipefail
+PR=$1
+EXPECTED=$2
+[[ "$PR" =~ ^[1-9][0-9]{0,9}$ && "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
+prefix="$RUNNER_TEMP/creator-profile"
+gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" > "$prefix-pr.json"
+jq -e --arg sha "$EXPECTED" --argjson repo "$GITHUB_REPOSITORY_ID" '
+  .state == "open" and .head.sha == $sha and .base.ref == "main" and .base.repo.id == $repo
+' "$prefix-pr.json" >/dev/null
+gh api "repos/$GITHUB_REPOSITORY/compare/$(git rev-parse HEAD)...$EXPECTED" \
+  --jq '{files: [.files[] | {filename,status}]}' > "$prefix-compare.json"
+count=$(jq -er '.changed_files' "$prefix-pr.json")
+jq -e --argjson count "$count" '(.files | length) == $count' "$prefix-compare.json" >/dev/null
+
+# Public repo; no write credentials are available while reading candidate data.
+# The partial fetch keeps unrelated candidate file contents out of the checkout.
+git fetch --no-tags --depth=1 --filter=blob:none origin "refs/pull/$PR/head"
+[[ "$(git rev-parse FETCH_HEAD)" == "$EXPECTED" ]]
+
+extract_data() {
+  local path=$1 dest=$2 tree metadata name bytes
+  tree=$(git ls-tree "$EXPECTED" -- "$path")
+  IFS=$'\t' read -r metadata name <<< "$tree"
+  [[ "$metadata" =~ ^100644\ blob\ [0-9a-f]{40}$ && "$name" == "$path" ]]
+  bytes=$(git cat-file -s "$EXPECTED:$path")
+  (( bytes <= 32 * 1024 * 1024 ))
+  git cat-file blob "$EXPECTED:$path" > "$dest"
+}
+
+# Contribution PRs cannot change anything else. For old maintainers' direct
+# snapshot PRs, validate only the proposed fixed JSON paths as data; no
+# submitted validator code may execute, even when the PR edits a workflow.
+if [[ "${3:-}" == "--validate-pr" ]] &&
+   ! jq -e 'any(.files[]; .filename | startswith("creator-links/contributions/"))' "$prefix-compare.json" >/dev/null &&
+   ! jq -e '.head.ref | startswith("creator-links/contribution-")' "$prefix-pr.json" >/dev/null; then
+  for name in linked_accounts.json creator_profiles.json; do
+    if jq -e --arg path "creator-links/$name" 'any(.files[]; .filename == $path)' "$prefix-compare.json" >/dev/null; then
+      extract_data "creator-links/$name" "$prefix-$name"
+      if [[ "$name" == linked_accounts.json ]]; then
+        python3 creator-links/validate.py "$prefix-$name"
+      else
+        python3 creator-links/profiles.py "$prefix-$name"
+      fi
+    fi
+  done
+  exit 0
+fi
+
+path=$(python3 creator-links/profile_proposal.py --metadata \
+  "$prefix-pr.json" "$prefix-compare.json" "$EXPECTED" "$GITHUB_REPOSITORY_ID")
+extract_data "$path" "$prefix-proposal.json"
+python3 creator-links/profile_proposal.py --blob "$prefix-proposal.json" "$path"
+name_options=()
+if [[ "${PREFER_PROPOSAL_NAMES:-false}" == true ]]; then
+  name_options+=(--prefer-proposal-names)
+fi
+python3 creator-links/profiles.py creator-links/creator_profiles.json \
+  --legacy creator-links/linked_accounts.json --merge "$prefix-proposal.json" \
+  --output "$prefix-published.json" --legacy-output "$prefix-legacy.json" "${name_options[@]}"
