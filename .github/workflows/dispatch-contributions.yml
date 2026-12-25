@@ -14,7 +14,10 @@ on:
     branches: [main]
   push:
     branches: [main]
-    paths: [.github/workflows/dispatch-contributions.yml]
+    paths:
+      - .github/workflows/dispatch-contributions.yml
+      - .github/workflows/validate-contribution.yml
+      - creator-links/select_profile_proposal.py
 
 # Run only trusted main code. The client needs no Actions write permission.
 permissions:
@@ -41,7 +44,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-          sparse-checkout: /scripts/select_cache_proposal.py
+          sparse-checkout: |
+            /scripts/select_cache_proposal.py
+            /creator-links/
           sparse-checkout-cone-mode: false
       - name: Drain pending approved-repository drafts
         env:
@@ -83,13 +88,16 @@ jobs:
               fi
             done < "$RUNNER_TEMP/authors"
             jq -s . "$RUNNER_TEMP/permissions.ndjson" > "$RUNNER_TEMP/collaborators.json"
-            proposal=$(python3 scripts/select_cache_proposal.py "$RUNNER_TEMP/pulls.json" "$RUNNER_TEMP/runs.json" "$REPO_ID" "$RUNNER_TEMP/collaborators.json")
+            proposal=$(python3 creator-links/select_profile_proposal.py "$RUNNER_TEMP/pulls.json" "$RUNNER_TEMP/runs.json" "$REPO_ID" "$RUNNER_TEMP/collaborators.json")
+            if [[ -z "$proposal" ]]; then
+              proposal=$(python3 scripts/select_cache_proposal.py "$RUNNER_TEMP/pulls.json" "$RUNNER_TEMP/runs.json" "$REPO_ID" "$RUNNER_TEMP/collaborators.json")
+            fi
             if [[ -z "$proposal" ]]; then
               echo "No unattempted eligible draft."
               exit 0
             fi
             printf '%s' "$proposal" | gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/validate-contribution.yml/dispatches" --input -
-            submitted=$(jq -r '"Cache proposal #\(.inputs.pull_request) @\(.inputs.commit) (publish)"' <<< "$proposal")
+            submitted=$(jq -r '"\(if .inputs.site == "creator-profiles" then "Creator profiles" else "Cache proposal" end) #\(.inputs.pull_request) @\(.inputs.commit) (\(if .inputs.publish then "publish" else "validate" end))"' <<< "$proposal")
             visible_by=$((SECONDS + 180))
             sleep 30
           done

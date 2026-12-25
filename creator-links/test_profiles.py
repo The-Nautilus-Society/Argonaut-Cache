@@ -108,6 +108,9 @@ class Tests(unittest.TestCase):
         self.assertEqual(proposal_path(pr, compare, sha, 1, "validate"), path)
         with self.assertRaises(ValueError):
             proposal_path(pr, compare, sha, 1, "publish")
+        self.assertEqual(proposal_path(pr, compare, sha, 1, "publish", 123), path)
+        with self.assertRaises(ValueError):
+            proposal_path(pr, compare, sha, 1, "publish", 456)
         pr["head"]["repo"]["id"] = 2
         with self.assertRaises(ValueError):
             proposal_path(pr, compare, sha, 1, "validate")

@@ -5,7 +5,7 @@ on:
     paths:
       - creator-links/**
       - .github/workflows/creator-links.yml
-      - .github/workflows/publish-creator-profiles.yml
+      - .github/workflows/validate-contribution.yml
 permissions:
   contents: read
 jobs:

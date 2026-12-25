@@ -44,16 +44,18 @@ display_names array are read as empty. The old v1 link-only format remains
    `creator-links/contribution-<64 lowercase sha256>`, adding exactly
    `creator-links/contributions/<same sha256>.json`. The hash is of the exact
    uploaded JSON bytes. It cannot modify the published snapshots or code.
-3. The trusted main dispatcher notices drafts on its five-minute schedule
+3. The existing trusted main cache dispatcher notices drafts on its five-minute schedule
    or on a client notification, without enabling the restricted public
    `pull_request_target` trigger. It reads the submitted bytes at their exact
    commit, never checks out or executes contributor code, and runs the
    validator in a temporary directory.
-4. Owner-submitted drafts proceed automatically to publication after validation;
-   other same-repository drafts are validated but await owner review. The
-   owner can also use Actions → **Publish reviewed creator profiles** → Run
-   workflow on main, with the PR number and exact reviewed head SHA. Leave
-   `publish` unchecked for validation only. Owner automatic name corrections
+4. Drafts submitted by the owner or current approved cache writers (effective
+   Write/Admin on Argonaut-Cache, normally granted through Cache Contributors)
+   proceed automatically after validation. Other same-repository drafts
+   validate only and await owner review. The owner can also use Actions →
+   **Validate cache contribution** → Run workflow on main, with site
+   `creator-profiles`, the PR number and exact reviewed head SHA. Leave
+   `publish` unchecked for validation only. Approved writer automatic name corrections
    apply when the source profile baseline is unchanged; if newer published
    names conflict, sync/review again or manually choose `prefer_proposal_names`.
 5. The trusted publisher uses the existing protected cache publisher

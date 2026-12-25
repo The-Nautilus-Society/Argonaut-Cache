@@ -5,7 +5,7 @@ import sys
 from profile_proposal import OWNER_ID, BRANCH, SHA
 
 
-def choose(pull_pages, run_pages, repo_id):
+def choose(pull_pages, run_pages, repo_id, approved_ids=()):
     runs = [run for page in run_pages for run in page["workflow_runs"]]
     if any(run["status"] != "completed" for run in runs):
         return None
@@ -20,12 +20,12 @@ def choose(pull_pages, run_pages, repo_id):
                 or not SHA.fullmatch(head.get("sha", ""))
                 or type(number) is not int or not 1 <= number <= 9_999_999_999):
             continue
-        publish = (pr.get("user") or {}).get("id") == OWNER_ID
+        publish = (pr.get("user") or {}).get("id") in {OWNER_ID, *approved_ids}
         mode = "publish" if publish else "validate"
         sha = head["sha"]
         if f"Creator profiles #{number} @{sha} ({mode})" in attempted:
             continue
-        return {"ref": "main", "inputs": {"pull_request": str(number), "commit": sha, "publish": publish}}
+        return {"ref": "main", "inputs": {"pull_request": str(number), "commit": sha, "site": "creator-profiles", "publish": publish}}
     return None
 
 
@@ -34,6 +34,10 @@ if __name__ == "__main__":
         pulls = json.load(f)
     with open(sys.argv[2]) as f:
         runs = json.load(f)
-    result = choose(pulls, runs, int(sys.argv[3]))
+    with open(sys.argv[4]) as f:
+        permissions = json.load(f)
+    approved = {entry["user"]["id"] for entry in permissions
+                if entry.get("permission") in ("admin", "write") and (entry.get("user") or {}).get("id") is not None}
+    result = choose(pulls, runs, int(sys.argv[3]), approved)
     if result:
         print(json.dumps(result))

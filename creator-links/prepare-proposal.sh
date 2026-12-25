@@ -53,13 +53,22 @@ fi
 
 auto_options=()
 if [[ -n "${AUTO_PROFILE:-}" ]]; then auto_options+=(--automatic "$AUTO_PROFILE"); fi
+if [[ "${AUTO_PROFILE:-}" == publish ]]; then
+  author=$(jq -er '.user.id' "$prefix-pr.json")
+  if [[ "$author" != 8496821 ]]; then
+    login=$(jq -er '.user.login' "$prefix-pr.json")
+    [[ "$login" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,38}$ ]]
+    approved=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$login/permission" | jq -er --argjson id "$author" 'select(.user.id == $id and (.permission == "admin" or .permission == "write")) | .user.id')
+    auto_options+=(--approved-writer-id "$approved")
+  fi
+fi
 path=$(python3 creator-links/profile_proposal.py --metadata \
   "$prefix-pr.json" "$prefix-compare.json" "$EXPECTED" "$GITHUB_REPOSITORY_ID" "${auto_options[@]}")
 extract_data "$path" "$prefix-proposal.json"
 python3 creator-links/profile_proposal.py --blob "$prefix-proposal.json" "$path"
 name_options=()
 if [[ "${AUTO_PROFILE:-}" == publish ]]; then
-  # An owner-reviewed full export can change names only against its original
+  # A trusted writer-reviewed full export can change names only against its original
   # published profile baseline. Never let an older export undo newer names.
   if [[ "$(git ls-tree HEAD -- creator-links/creator_profiles.json)" == "$(git ls-tree "$EXPECTED^" -- creator-links/creator_profiles.json)" ]]; then
     name_options+=(--prefer-proposal-names)

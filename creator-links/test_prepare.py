@@ -61,7 +61,7 @@ class PrepareTest(unittest.TestCase):
             (root / "pr.json").write_text(json.dumps(pr))
             (root / "compare.json").write_text(json.dumps({"files":[{"filename":path,"status":"added"}]}))
             gh = bin_dir / "gh"
-            gh.write_text('#!/bin/sh\ncase "$2" in\n */pulls/7) cat "$FIXTURE/pr.json";;\n */compare/*) cat "$FIXTURE/compare.json";;\n *) exit 1;;\nesac\n')
+            gh.write_text('#!/bin/sh\ncase "$2" in\n */pulls/7) cat "$FIXTURE/pr.json";;\n */compare/*) cat "$FIXTURE/compare.json";;\n */collaborators/*/permission) cat "$FIXTURE/permission.json";;\n *) exit 1;;\nesac\n')
             gh.chmod(0o755)
             env = {**os.environ, "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"],
                    "FIXTURE": str(root), "RUNNER_TEMP": str(runner),
@@ -77,9 +77,15 @@ class PrepareTest(unittest.TestCase):
             result=run()
             self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
             self.assertEqual(parse(runner / "creator-profile-published.json"), normalized(doc([B], [A], [Q], display_names=[changed_name])))
-            pr["user"]["id"] = 123
+            pr["user"] = {"id":123,"login":"fixture-writer"}
             (root / "pr.json").write_text(json.dumps(pr))
             self.assertNotEqual(run().returncode, 0)
+            (root / "permission.json").write_text(json.dumps({"user":{"id":123},"permission":"read"}))
+            self.assertNotEqual(run().returncode, 0)
+            (root / "permission.json").write_text(json.dumps({"user":{"id":456},"permission":"write"}))
+            self.assertNotEqual(run().returncode, 0)
+            (root / "permission.json").write_text(json.dumps({"user":{"id":123},"permission":"write"}))
+            self.assertEqual(run().returncode, 0)
             env["AUTO_PROFILE"] = "validate"
             self.assertEqual(run().returncode, 0)
             self.assertEqual(git("rev-parse", "HEAD", cwd=local), base)

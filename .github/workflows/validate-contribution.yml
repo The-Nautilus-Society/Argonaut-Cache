@@ -1,5 +1,5 @@
 name: Validate cache contribution
-run-name: "Cache proposal #${{ inputs.pull_request }} @${{ inputs.commit }} (${{ inputs.publish && 'publish' || 'validate' }})"
+run-name: "${{ inputs.site == 'creator-profiles' && 'Creator profiles' || 'Cache proposal' }} #${{ inputs.pull_request }} @${{ inputs.commit }} (${{ inputs.publish && 'publish' || 'validate' }})"
 
 on:
   workflow_dispatch:
@@ -18,9 +18,14 @@ on:
         required: true
         type: string
       site:
-        description: One existing site key
+        description: One existing site key or creator-profiles
         required: true
         type: string
+      prefer_proposal_names:
+        description: For reviewed creator profiles only, prefer proposed names on conflicts
+        required: false
+        default: false
+        type: boolean
 
 # These jobs only ever check out the base, never a submitted tree.
 permissions:
@@ -35,7 +40,7 @@ jobs:
   validate:
     # Manual review or the trusted main-branch dispatcher. Never run code
     # from the proposal branch.
-    if: github.repository == 'The-Nautilus-Society/Argonaut-Cache' && github.ref == 'refs/heads/main'
+    if: github.repository == 'The-Nautilus-Society/Argonaut-Cache' && github.ref == 'refs/heads/main' && inputs.site != 'creator-profiles'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     outputs:
@@ -113,7 +118,7 @@ jobs:
       needs.validate.result == 'success' &&
       github.repository == 'The-Nautilus-Society/Argonaut-Cache' &&
       github.ref == 'refs/heads/main' &&
-      inputs.publish
+      inputs.publish && inputs.site != 'creator-profiles'
     needs: validate
     concurrency:
       group: cache-feed-publisher
@@ -201,5 +206,124 @@ jobs:
               fi
             else
               echo "::warning::Published successfully but could not close the draft."
+            fi
+          fi
+
+  # Profile drafts use the same trusted publisher workflow and protected
+  # environment. Submitted files are data only, never executable code.
+  validate_profiles:
+    if: >-
+      inputs.site == 'creator-profiles' &&
+      github.repository == 'The-Nautilus-Society/Argonaut-Cache' &&
+      github.ref == 'refs/heads/main' &&
+      (github.actor_id == '8496821' || github.actor_id == '41898282')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: creator-links
+          persist-credentials: false
+      - run: python3 -m unittest discover -s creator-links -p 'test_*.py'
+      - name: Validate reviewed proposal against the pinned public baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pull_request }}
+          EXPECTED: ${{ inputs.commit }}
+          PREFER_PROPOSAL_NAMES: ${{ inputs.prefer_proposal_names }}
+          AUTO_PROFILE: ${{ github.actor_id == '41898282' && (inputs.publish && 'publish' || 'validate') || '' }}
+        run: bash creator-links/prepare-proposal.sh "$PR" "$EXPECTED"
+  publish_profiles:
+    needs: validate_profiles
+    if: >-
+      needs.validate_profiles.result == 'success' &&
+      inputs.site == 'creator-profiles' &&
+      github.repository == 'The-Nautilus-Society/Argonaut-Cache' &&
+      github.ref == 'refs/heads/main' &&
+      (github.actor_id == '8496821' || github.actor_id == '41898282') &&
+      inputs.publish
+    concurrency:
+      group: cache-feed-publisher
+      cancel-in-progress: false
+    environment: cache-publisher
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: creator-links
+          persist-credentials: false
+      - name: Revalidate the same reviewed head and merge into the pinned baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pull_request }}
+          EXPECTED: ${{ inputs.commit }}
+          PREFER_PROPOSAL_NAMES: ${{ inputs.prefer_proposal_names }}
+          AUTO_PROFILE: ${{ github.actor_id == '41898282' && (inputs.publish && 'publish' || 'validate') || '' }}
+        run: |
+          bash creator-links/prepare-proposal.sh "$PR" "$EXPECTED"
+          cp "$RUNNER_TEMP/creator-profile-published.json" creator-links/creator_profiles.json
+          cp "$RUNNER_TEMP/creator-profile-legacy.json" creator-links/linked_accounts.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add creator-links/creator_profiles.json creator-links/linked_accounts.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish reviewed creator profile contribution #$PR"
+          fi
+      - name: Obtain a short-lived cache publisher token
+        id: publisher-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.CACHE_PUBLISHER_CLIENT_ID }}
+          permission-contents: write
+      - name: Publish only if both exact baseline and reviewed PR head still match
+        env:
+          WRITE_TOKEN: ${{ steps.publisher-token.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pull_request }}
+          EXPECTED: ${{ inputs.commit }}
+          BASE: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[1-9][0-9]{0,9}$ && "$EXPECTED" =~ ^[0-9a-f]{40}$ && "$BASE" =~ ^[0-9a-f]{40}$ ]]
+          AUTH=$(printf 'x-access-token:%s' "$WRITE_TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          refs=$(git -c "http.extraheader=AUTHORIZATION: basic $AUTH" ls-remote origin refs/heads/main "refs/pull/$PR/head")
+          remote=$(awk '$2 == "refs/heads/main" {print $1}' <<< "$refs")
+          pr_head=$(awk -v ref="refs/pull/$PR/head" '$2 == ref {print $1}' <<< "$refs")
+          [[ "$remote" == "$BASE" && "$pr_head" == "$EXPECTED" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.state + " " + .head.sha')" == "open $EXPECTED" ]]
+          # Normal fast-forward push only. Concurrent Booru or profile publications
+          # fail safely; dispatch again to merge against the new current baseline.
+          if [[ "$(git rev-parse HEAD)" != "$BASE" ]]; then
+            [[ "$(git rev-parse HEAD^)" == "$BASE" ]]
+            git -c "http.extraheader=AUTHORIZATION: basic $AUTH" push origin HEAD:refs/heads/main
+          else
+            # A no-op has no CAS push; verify main again before issuing a receipt.
+            [[ "$(git -c "http.extraheader=AUTHORIZATION: basic $AUTH" ls-remote origin refs/heads/main | awk '{print $1}')" == "$BASE" ]]
+          fi
+          published=$(git rev-parse HEAD)
+          printf 'Published the verified creator profiles from PR #%s (%s) in commit %s. The draft was not merged.\n' \
+            "$PR" "$EXPECTED" "$published" >> "$GITHUB_STEP_SUMMARY"
+          # Publication is durable. Close and delete only the unchanged proposal
+          # ref, not a fork branch or anyone's newer work.
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" == "$EXPECTED" ]]; then
+            if gh pr close "$PR" --repo "$GITHUB_REPOSITORY" --comment "Published verified creator profiles in commit $published. The raw proposal was not merged."; then
+              if closed=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR") &&
+                 branch=$(jq -er --arg sha "$EXPECTED" --argjson repo "$GITHUB_REPOSITORY_ID" '
+                   select(.state == "closed" and .head.sha == $sha and .head.repo.id == $repo) | .head.ref' <<< "$closed") &&
+                 [[ "$branch" =~ ^creator-links/contribution-[0-9a-f]{64}$ ]]; then
+                ref="refs/heads/$branch"
+                git -c "http.extraheader=AUTHORIZATION: basic $AUTH" push --force-with-lease="$ref:$EXPECTED" origin ":$ref" ||
+                  echo "::warning::Published; the proposal branch changed or could not be deleted."
+              fi
+            else
+              echo "::warning::Published but could not close the draft."
             fi
           fi

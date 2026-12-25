@@ -14,7 +14,7 @@ SHA = re.compile(r"[0-9a-f]{40}")
 OWNER_ID = 8496821
 
 
-def proposal_path(pr, comparison, expected, repo_id, automatic=None):
+def proposal_path(pr, comparison, expected, repo_id, automatic=None, approved_writer_id=None):
     head = pr.get("head") or {}
     match = BRANCH.fullmatch(head.get("ref", ""))
     if (not match or not SHA.fullmatch(expected) or pr.get("state") != "open"
@@ -24,8 +24,9 @@ def proposal_path(pr, comparison, expected, repo_id, automatic=None):
         raise ValueError("Not an open, exact-head creator profile proposal for this repository")
     if automatic and (pr.get("draft") is not True
             or (head.get("repo") or {}).get("id") != repo_id
-            or (automatic == "publish" and (pr.get("user") or {}).get("id") != OWNER_ID)):
-        raise ValueError("Automatic publication requires the owner's own same-repository draft")
+            or (automatic == "publish" and (pr.get("user") or {}).get("id") != OWNER_ID
+                and (approved_writer_id is None or (pr.get("user") or {}).get("id") != approved_writer_id))):
+        raise ValueError("Automatic publication requires a currently approved cache writer’s own same-repository draft")
     path = PREFIX + match[1] + ".json"
     files = comparison.get("files")
     if (not isinstance(files, list) or len(files) != 1
@@ -51,10 +52,11 @@ def main():
     modes.add_argument("--metadata", nargs=4, metavar=("PR_JSON", "COMPARE_JSON", "SHA", "REPO_ID"))
     modes.add_argument("--blob", nargs=2, metavar=("LOCAL_JSON", "EXPECTED_PATH"))
     cli.add_argument("--automatic", choices=("validate", "publish"))
+    cli.add_argument("--approved-writer-id", type=int)
     args = cli.parse_args()
     if args.metadata:
         pr, compare, sha, repo_id = args.metadata
-        print(proposal_path(json.loads(Path(pr).read_text()), json.loads(Path(compare).read_text()), sha, int(repo_id), args.automatic))
+        print(proposal_path(json.loads(Path(pr).read_text()), json.loads(Path(compare).read_text()), sha, int(repo_id), args.automatic, args.approved_writer_id))
     else:
         path, name = args.blob
         verify_blob(Path(path), name)
