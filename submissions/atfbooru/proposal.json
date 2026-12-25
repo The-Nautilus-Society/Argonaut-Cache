@@ -1,0 +1,11 @@
+{
+  "baseManifestSha256": "c600fa9b90db10ed47ec8e7f18f06e5a7dbe29cab7450def59b4253e3fa931aa",
+  "baseSiteSha256": "98506fb1bffb582220ba7d7feeb1df3d52b83f4c2bfe5fd18f8920fd4037e94a",
+  "site": "atfbooru",
+  "replace": [
+    "v2-atfbooru-48f56d8881dbd95b5318b73cdbbdeaf3c4af7526e63fd05ed9d880454b9d4626.7z"
+  ],
+  "archives": [
+    "v2-atfbooru-ac2157fcef17f1e345d1563f03c6ec024c3ff8f815b433d1ce20f4a04bee1eb0.7z"
+  ]
+}
