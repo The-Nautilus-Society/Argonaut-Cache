@@ -1,13 +1,13 @@
 {
   "format": "stashddl-booru-cache",
   "version": 2,
-  "exported": 1798251175,
+  "exported": 1798251353,
   "packs": [
     {
       "booru": null,
       "label": "Every booru",
-      "posts": 27530156,
-      "tags": 11777413,
+      "posts": 27533228,
+      "tags": 11777548,
       "files": [
         {
           "file": "v2-atfbooru-4ee7bee0c9d62805396fdb2c929f15d5dc4349d8e3428662f5bcb595dcdafb08.7z",
@@ -1319,11 +1319,11 @@
           "content": "c0d7e900c83f3bf4f3aaf9f56573d4c8e98884f933f2fc6efffdfa4fcb8be417"
         },
         {
-          "file": "v2-sankaku-ddc97ab9c4058420865bb8b7105d521e121e7a5011db9637461b56f6f3b58ba2.7z",
-          "bytes": 3405751,
-          "sha256": "ddc97ab9c4058420865bb8b7105d521e121e7a5011db9637461b56f6f3b58ba2",
-          "posts": 116803,
-          "content": "21dfdd954efa31713f7d5e4939c4e07084404256afcd8860a0441c6d702b1fb8"
+          "file": "v2-sankaku-11672ed805870ab484369d19687df8fce6f02d8f6bd506af2e3b415cd13aa3e0.7z",
+          "bytes": 3487733,
+          "sha256": "11672ed805870ab484369d19687df8fce6f02d8f6bd506af2e3b415cd13aa3e0",
+          "posts": 119875,
+          "content": "3436f0421e09c415e3375210c9138949f42f49184d661cf76983e68befe23171"
         },
         {
           "file": "v2-tbib-d81f128a0c9e615cfaeefae251d7c43c2ecd4785d28a3603fec27dc6ae4f6d3b.7z",
@@ -1785,7 +1785,7 @@
         "images": 12985395,
         "videos": 468840,
         "gifs": 108588,
-        "unknown": 13967333
+        "unknown": 13970405
       }
     },
     {
@@ -6128,15 +6128,15 @@
     {
       "booru": "sankaku",
       "label": "Sankaku Channel",
-      "posts": 116803,
-      "tags": 21186,
+      "posts": 119875,
+      "tags": 21321,
       "files": [
         {
-          "file": "v2-sankaku-ddc97ab9c4058420865bb8b7105d521e121e7a5011db9637461b56f6f3b58ba2.7z",
-          "bytes": 3405751,
-          "sha256": "ddc97ab9c4058420865bb8b7105d521e121e7a5011db9637461b56f6f3b58ba2",
-          "posts": 116803,
-          "content": "21dfdd954efa31713f7d5e4939c4e07084404256afcd8860a0441c6d702b1fb8"
+          "file": "v2-sankaku-11672ed805870ab484369d19687df8fce6f02d8f6bd506af2e3b415cd13aa3e0.7z",
+          "bytes": 3487733,
+          "sha256": "11672ed805870ab484369d19687df8fce6f02d8f6bd506af2e3b415cd13aa3e0",
+          "posts": 119875,
+          "content": "3436f0421e09c415e3375210c9138949f42f49184d661cf76983e68befe23171"
         }
       ],
       "fill": [
@@ -6352,14 +6352,14 @@
         ]
       ],
       "hashCounts": {
-        "uniqueFiles": 116802,
+        "uniqueFiles": 119874,
         "postsWithoutMd5": 0
       },
       "mediaCounts": {
         "images": 0,
         "videos": 0,
         "gifs": 0,
-        "unknown": 116803
+        "unknown": 119875
       }
     },
     {
