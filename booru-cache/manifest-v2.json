@@ -1780,7 +1780,17 @@
           "posts": 271873,
           "content": "b255e83edc49b21d116d39f29761411a61d05bd3767af84054c56da1fa2c39b6"
         }
-      ]
+      ],
+      "hashCounts": {
+        "uniqueFiles": 18723073,
+        "postsWithoutMd5": 120352
+      },
+      "mediaCounts": {
+        "images": 12983798,
+        "videos": 468099,
+        "gifs": 108189,
+        "unknown": 13884784
+      }
     },
     {
       "booru": "atfbooru",
@@ -1990,6 +2000,12 @@
       "hashCounts": {
         "uniqueFiles": 1653494,
         "postsWithoutMd5": 21175
+      },
+      "mediaCounts": {
+        "images": 1574000,
+        "videos": 50510,
+        "gifs": 28300,
+        "unknown": 21859
       }
     },
     {
@@ -2179,6 +2195,12 @@
       "hashCounts": {
         "uniqueFiles": 88668,
         "postsWithoutMd5": 409
+      },
+      "mediaCounts": {
+        "images": 85033,
+        "videos": 2734,
+        "gifs": 901,
+        "unknown": 409
       }
     },
     {
@@ -2895,6 +2917,12 @@
       "hashCounts": {
         "uniqueFiles": 103220,
         "postsWithoutMd5": 0
+      },
+      "mediaCounts": {
+        "images": 97415,
+        "videos": 4063,
+        "gifs": 1737,
+        "unknown": 5
       }
     },
     {
@@ -3402,6 +3430,12 @@
       "hashCounts": {
         "uniqueFiles": 38522,
         "postsWithoutMd5": 0
+      },
+      "mediaCounts": {
+        "images": 36280,
+        "videos": 1933,
+        "gifs": 303,
+        "unknown": 6
       }
     },
     {
@@ -3459,6 +3493,12 @@
       "hashCounts": {
         "uniqueFiles": 113227,
         "postsWithoutMd5": 0
+      },
+      "mediaCounts": {
+        "images": 0,
+        "videos": 0,
+        "gifs": 0,
+        "unknown": 113227
       }
     },
     {
@@ -3540,6 +3580,12 @@
       "hashCounts": {
         "uniqueFiles": 401804,
         "postsWithoutMd5": 1
+      },
+      "mediaCounts": {
+        "images": 0,
+        "videos": 0,
+        "gifs": 0,
+        "unknown": 401805
       }
     },
     {
@@ -4584,6 +4630,12 @@
       "hashCounts": {
         "uniqueFiles": 2719650,
         "postsWithoutMd5": 0
+      },
+      "mediaCounts": {
+        "images": 2156412,
+        "videos": 120143,
+        "gifs": 26052,
+        "unknown": 417069
       }
     },
     {
@@ -6030,6 +6082,12 @@
       "hashCounts": {
         "uniqueFiles": 3890795,
         "postsWithoutMd5": 0
+      },
+      "mediaCounts": {
+        "images": 59712,
+        "videos": 0,
+        "gifs": 3554,
+        "unknown": 3827529
       }
     },
     {
@@ -6063,6 +6121,12 @@
       "hashCounts": {
         "uniqueFiles": 288679,
         "postsWithoutMd5": 0
+      },
+      "mediaCounts": {
+        "images": 9200,
+        "videos": 188939,
+        "gifs": 924,
+        "unknown": 89616
       }
     },
     {
@@ -6967,6 +7031,12 @@
       "hashCounts": {
         "uniqueFiles": 2463146,
         "postsWithoutMd5": 0
+      },
+      "mediaCounts": {
+        "images": 5,
+        "videos": 0,
+        "gifs": 0,
+        "unknown": 2463141
       }
     },
     {
@@ -7254,6 +7324,12 @@
       "hashCounts": {
         "uniqueFiles": 896366,
         "postsWithoutMd5": 4
+      },
+      "mediaCounts": {
+        "images": 743944,
+        "videos": 15900,
+        "gifs": 31251,
+        "unknown": 105275
       }
     },
     {
@@ -7367,6 +7443,12 @@
       "hashCounts": {
         "uniqueFiles": 1257461,
         "postsWithoutMd5": 1
+      },
+      "mediaCounts": {
+        "images": 0,
+        "videos": 0,
+        "gifs": 0,
+        "unknown": 1257462
       }
     }
   ]
