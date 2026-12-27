@@ -1786,6 +1786,10 @@
         "videos": 469860,
         "gifs": 110910,
         "unknown": 14038746
+      },
+      "hashCounts": {
+        "uniqueFiles": 19062666,
+        "postsWithoutMd5": 125050
       }
     },
     {
