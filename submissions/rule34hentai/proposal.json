@@ -1,0 +1,13 @@
+{
+  "baseManifestSha256": "379b8acc370c5b428753389e040a934c6124900a59ef3a0a47ca98a369aa2488",
+  "baseSiteSha256": "a3d04970b6ee6ab0618078ac42c200008babfe9dd6331f236a749f21d8d98ec1",
+  "site": "rule34hentai",
+  "replace": [
+    "v2-rule34hentai-12f8a1c110c45553eeadcff7ad1c0d23782897353d1b6e12c98c29a079836c99.7z",
+    "v2-rule34hentai-5cafac9683ab8c693dbf9d6b8b2c8961318f0a292be51d6878b1a890c1e3735f.7z"
+  ],
+  "archives": [
+    "v2-rule34hentai-8b4bb268fd815d79a95fefd877f9ac2f864d88e44b78bf4ea72e4f5331f1e503.7z",
+    "v2-rule34hentai-fc85e65ef373295d256f21e56aeb8124d03600727e5323d50a79ffd8eeb5da3c.7z"
+  ]
+}
