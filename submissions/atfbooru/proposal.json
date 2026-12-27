@@ -1,0 +1,15 @@
+{
+  "baseManifestSha256": "5b70e3c09d98f56e375062c475706c34d56a50b337f7d90ff54014d219f688cc",
+  "baseSiteSha256": "42798d2a0cf17fcb38c3ec21241877a075f8834b35ecb6cfaca66b426c1c6648",
+  "site": "atfbooru",
+  "replace": [
+    "v2-atfbooru-5853f90f9dd807644a4e4778c07953e072d537277475077be8a444a9647a0ec4.7z",
+    "v2-atfbooru-7334f75645c515940bef3dbef2884071c5439be7c075d951179e335a45c65085.7z",
+    "v2-atfbooru-ac2157fcef17f1e345d1563f03c6ec024c3ff8f815b433d1ce20f4a04bee1eb0.7z"
+  ],
+  "archives": [
+    "v2-atfbooru-6b2ad984cd5e3544f8e20d3cd73c68fbdab86f4c7b68fd0a5e5ff63727cd5643.7z",
+    "v2-atfbooru-9d09471726288f52cf4ae81cd8dee18f26fb72662a4e6cb2c71901c6de7d8584.7z",
+    "v2-atfbooru-db7343fafbc8f845b429b2351bc50e492f57484d292ed0673f456006d7f6e4f4.7z"
+  ]
+}
