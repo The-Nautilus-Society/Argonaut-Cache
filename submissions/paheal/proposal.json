@@ -1,0 +1,15 @@
+{
+  "baseManifestSha256": "a65343a36764eb3625f7e338a3aa5882b999eaf8b1b899ef57b7706ac2895501",
+  "baseSiteSha256": "727acc3b4448b3a7ca88d764d0b86989920bcc0f57f4d7e78e752553307c4c8f",
+  "site": "paheal",
+  "replace": [
+    "v2-paheal-8ec948272433a4e89b53bd61364ab2da225f55bc6a0d225dfb4b27bc0720b0a2.7z",
+    "v2-paheal-a8554cd19a741a019226a3ec794ba0830709c648ecde0f6ea777ff4106a4cae6.7z",
+    "v2-paheal-faa296f95563942bfc6216421ef76cc086a281c87cf12cae0e41189fe34a6dd7.7z"
+  ],
+  "archives": [
+    "v2-paheal-a0ae8847a555f093a8b339b5beda96f89cacc6fada5915804eb1e07764369249.7z",
+    "v2-paheal-f09e25869be511c7e015678c48a8d2ad9d6ac27c0375fdfae6640ee6dadd0e1b.7z",
+    "v2-paheal-f7dc51ff6e6b8fcf5525a4684444754367abe2dbd15d1aba90c2886b88c3f2cd.7z"
+  ]
+}
