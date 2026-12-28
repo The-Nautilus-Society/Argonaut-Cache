@@ -1,0 +1,11 @@
+{
+  "baseManifestSha256": "31fc6376dd0bb78b61e7d43d56bb622409401a5283967be3c02996665f0c5183",
+  "baseSiteSha256": "f7de87af13afe18d35b48294606cde33b81fa436d1b1dee52349842bf93ca9ad",
+  "site": "sankaku",
+  "replace": [
+    "v2-sankaku-acd913732a5079c10cceae0a1b05b28dcf5f1fbfc070431af6a5400aed286cc6.7z"
+  ],
+  "archives": [
+    "v2-sankaku-50e4eb38e497cd5a0183cfd6aea06d262118b23735303460fd33c4965d73f77c.7z"
+  ]
+}
