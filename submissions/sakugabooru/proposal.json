@@ -1,0 +1,11 @@
+{
+  "baseManifestSha256": "a65343a36764eb3625f7e338a3aa5882b999eaf8b1b899ef57b7706ac2895501",
+  "baseSiteSha256": "748b6aefa1e70c0c86505d840d3b79664d27a54a466c449f79d8a58a716ef822",
+  "site": "sakugabooru",
+  "replace": [
+    "v2-sakugabooru-40a828417485ed001fe84c0e7dad36482c18ef26abd68f4f88be62edd303159b.7z"
+  ],
+  "archives": [
+    "v2-sakugabooru-e69f59dda709bec13784f49998d5be2c98d68634cf3326ecc9c83ca0d8e83426.7z"
+  ]
+}
