@@ -1,0 +1,23 @@
+{
+  "baseManifestSha256": "a65343a36764eb3625f7e338a3aa5882b999eaf8b1b899ef57b7706ac2895501",
+  "baseSiteSha256": "dd17cb79ca9646edaf6142ba04be0fd5c009c61648c91f341582eaa101034300",
+  "site": "safebooruorg",
+  "replace": [
+    "v2-safebooruorg-1005eaf14701a7acf7af961c14e3292d10cf71e9872794d46292953f57815144.7z",
+    "v2-safebooruorg-3050ebfb3eaf8bb21c4db01ab3bf38abb97aab817b186b227d5abdf4dd25f78a.7z",
+    "v2-safebooruorg-3a6b147d5045ad9bc2b7c3b02f665df59e14810192c0c033491b09693e2b9e56.7z",
+    "v2-safebooruorg-62f0e4411cd90bb291896757c526e5780e311e60e0fdf8f87a028f17629b2bf6.7z",
+    "v2-safebooruorg-63daec26a39af03cc3d62c329a2998f3ca004fb51fdb8b2e072f97b339c69ab6.7z",
+    "v2-safebooruorg-80ceee2d6a535885288dba21e42e16e508750c3a4e94d23117b0162621a71660.7z",
+    "v2-safebooruorg-c71219997ab054289516665cb5a835cc45397b36f6b4631b43578e5fc40b9d77.7z"
+  ],
+  "archives": [
+    "v2-safebooruorg-06be32a735cc236d546952a581fca18d3c242323744cda2984975336e91ae473.7z",
+    "v2-safebooruorg-3d6d269e6e78d475934a9900af725e3140248f578e7af320bcb52ab0f7813735.7z",
+    "v2-safebooruorg-8a402eb9c1aeaaad10782d06d20a8e1238bf3bc0eec73dabe9d48e80e5c9f5a2.7z",
+    "v2-safebooruorg-a1271afe8c019013538fb8a9655bdc236c6ff576140021a7593313946a4caa3a.7z",
+    "v2-safebooruorg-dd74a1aac77c34f504bc06eebca392454ea326223152576e223a0de6be3d17d7.7z",
+    "v2-safebooruorg-f6da1d93242ea1f6eba65e6662a3984eec1428bf38a6c50b718b9df9e85cffde.7z",
+    "v2-safebooruorg-fece5fec3857ec35b9feb3e745ee7bfe65f1c4655d9e8638d220bbd7fdee71c3.7z"
+  ]
+}
