@@ -1,0 +1,107 @@
+name: Publish Hydrus URL classes
+
+on:
+  pull_request:
+    paths:
+      - 'hydrus-url-classes/**'
+      - 'scripts/*hydrus_url_classes.py'
+      - '.github/workflows/hydrus-url-classes.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/*hydrus_url_classes.py'
+      - '.github/workflows/hydrus-url-classes.yml'
+  schedule:
+    - cron: '47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-prepare:
+    if: github.repository == 'The-Nautilus-Society/Argonaut-Cache'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      needed: ${{ steps.prepare.outputs.needed }}
+      source: ${{ steps.prepare.outputs.source }}
+      checksum: ${{ steps.prepare.outputs.checksum }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            /scripts/sync_hydrus_url_classes.py
+            /scripts/test_sync_hydrus_url_classes.py
+            /hydrus-url-classes/
+          sparse-checkout-cone-mode: false
+      - run: python3 -m unittest discover -s scripts -p 'test_sync_hydrus_url_classes.py'
+      - id: prepare
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: python3 scripts/sync_hydrus_url_classes.py prepare
+
+  publish:
+    needs: validate-and-prepare
+    if: >-
+      needs.validate-and-prepare.outputs.needed == 'true' &&
+      github.repository == 'The-Nautilus-Society/Argonaut-Cache' &&
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: cache-publisher
+    concurrency:
+      group: cache-feed-publisher
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            /scripts/sync_hydrus_url_classes.py
+            /hydrus-url-classes/
+          sparse-checkout-cone-mode: false
+      - name: Verify and stage just the released preset files
+        id: stage
+        env:
+          SOURCE: ${{ needs.validate-and-prepare.outputs.source }}
+          CHECKSUM: ${{ needs.validate-and-prepare.outputs.checksum }}
+        run: |
+          set -euo pipefail
+          python3 scripts/sync_hydrus_url_classes.py stage "$SOURCE" "$CHECKSUM"
+          git add -A -- hydrus-url-classes/
+          if git diff --cached --quiet; then
+            echo 'No URL class changes.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          while IFS= read -r path; do
+            [[ "$path" == hydrus-url-classes/* ]]
+          done < <(git diff --cached --name-only)
+          echo 'needed=true' >> "$GITHUB_OUTPUT"
+      - name: Obtain short-lived cache publisher token
+        if: steps.stage.outputs.needed == 'true'
+        id: publisher-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.CACHE_PUBLISHER_CLIENT_ID }}
+          permission-contents: write
+      - name: Publish only verified URL-class folder changes
+        if: steps.stage.outputs.needed == 'true'
+        env:
+          SOURCE: ${{ needs.validate-and-prepare.outputs.source }}
+          WRITE_TOKEN: ${{ steps.publisher-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE" =~ ^[0-9a-f]{64}$ ]]
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Update Hydrus URL classes from Argonaut release ${SOURCE:0:12} (#143)"
+          auth=$(printf 'x-access-token:%s' "$WRITE_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          remote=$(git -c "http.extraheader=AUTHORIZATION: basic $auth" ls-remote origin refs/heads/main | cut -f1)
+          [[ "$remote" == "$GITHUB_SHA" && "$(git rev-parse HEAD^)" == "$GITHUB_SHA" ]]
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/main
+          echo 'Published updated, verified Hydrus URL classes only.' >> "$GITHUB_STEP_SUMMARY"
